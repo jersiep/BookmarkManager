@@ -48,10 +48,12 @@ class _FakeCapabilityService extends AccountCapabilityService {
   _FakeCapabilityService({
     required this.youtubeEnabled,
     required this.chromeEnabled,
+    this.progressEvents = const <StartupProgress>[],
   }) : super(youtubeApi: YouTubeApi());
 
   bool youtubeEnabled;
   bool chromeEnabled;
+  final List<StartupProgress> progressEvents;
   Object? loadError;
 
   @override
@@ -59,6 +61,9 @@ class _FakeCapabilityService extends AccountCapabilityService {
     AuthUser user, {
     void Function(StartupProgress progress)? onProgress,
   }) async {
+    for (final event in progressEvents) {
+      onProgress?.call(event);
+    }
     return CapabilityProbeResult(
       loadError: loadError,
       user: user.copyWith(
@@ -258,5 +263,60 @@ void main() {
       roundTrip.copyWith(clearYouTubeDiagnostic: true).youtubeDiagnostic,
       isNull,
     );
+  });
+
+  test('signInWithGoogle streams StartupProgress and resets it when done', () async {
+    final auth = _FakeAuthService(
+      userToSignIn: const AuthUser(
+        id: 'u_prog',
+        email: 'progress@example.com',
+        displayName: 'Progress User',
+      ),
+    );
+    final caps = _FakeCapabilityService(
+      youtubeEnabled: true,
+      chromeEnabled: false,
+      progressEvents: const <StartupProgress>[
+        StartupProgress(
+          stage: StartupStage.loadingYouTube,
+          detail: 'Liked Videos',
+          completed: 2,
+          total: 10,
+          itemsLoaded: 50,
+          playlistsDone: 1,
+          playlistsTotal: 3,
+        ),
+        StartupProgress(
+          stage: StartupStage.loadingChrome,
+          detail: 'Default',
+          completed: 1,
+          total: 1,
+          itemsLoaded: 12,
+        ),
+      ],
+    );
+    final provider = UserSessionProvider(
+      authService: auth,
+      capabilityService: caps,
+      securityService: SecurityService(),
+    );
+    addTearDown(provider.dispose);
+
+    final recorded = <StartupProgress?>[];
+    void listener() => recorded.add(provider.startupProgress);
+    provider.startupProgressListenable.addListener(listener);
+
+    final result = await provider.signInWithGoogle();
+    expect(result, isNotNull);
+    expect(
+      recorded.any((p) => p?.stage == StartupStage.loadingYouTube && p?.detail == 'Liked Videos'),
+      isTrue,
+    );
+    expect(
+      recorded.any((p) => p?.stage == StartupStage.loadingChrome && p?.detail == 'Default'),
+      isTrue,
+    );
+    expect(provider.startupProgress, isNull);
+    expect(provider.isSigningIn, isFalse);
   });
 }

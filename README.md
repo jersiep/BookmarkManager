@@ -16,7 +16,7 @@ Cross-platform Flutter bookmark & playlist manager targeting Android, iOS, Linux
   - Explore every feature without logging in via **Demo Access** (*YouTube + Chrome*, *YouTube only*, and *Chrome only* presets).
 
 ### YouTube Playlists & Subscriptions
-- **Pinned System Collections**: **Liked Videos** (`LL`) and **Watch Later** appear pinned above **All items**. When Watch Later is restricted by Google's 2016 YouTube Data API v3 policy, selecting it explains the restriction with direct links to `youtube.com/playlist?list=WL`, Google API policy docs, and Google Takeout CSV import.
+- **Pinned System Collections**: **Liked Videos** (`LL`) and **Watch Later** appear pinned above **All items**. By default, **All items** includes **Liked Videos**, with a one-click toggle to exclude/include Liked Videos (updating visible videos, counts, stats, and Quick Actions scope). When Watch Later is restricted by Google's 2016 YouTube Data API v3 policy, selecting it explains the restriction with direct links to `youtube.com/playlist?list=WL`, Google API policy docs, and Google Takeout CSV import.
 - **Full Playlist & Video Management**: Create, edit, and delete playlists/videos, view item counts and dates, reorder items/playlists manually via drag-and-drop handles, and move videos across playlists.
 - **Inactive Channel Unsubscribe Scanner**: Scan all subscribed YouTube channels (`subscriptions`, `channels`, `playlistItems`) for inactivity over a customizable period (default `1 year`, presets `3 mo` / `6 mo` / `1 yr` / `2 yr` / `3 yr` or custom months), open channels to inspect, and batch-unsubscribe. A failed upload check alone never marks a channel as inactive.
 

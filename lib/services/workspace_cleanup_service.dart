@@ -269,9 +269,18 @@ class WorkspaceCleanupService {
     required List<BookmarkCollection> collections,
     required List<BookmarkItem> items,
     String? selectedCollectionId,
+    Set<String> excludedCollectionIds = const <String>{},
   }) {
+    final excludeCols =
+        selectedCollectionId == null && excludedCollectionIds.isNotEmpty;
     final sectionCollections =
-        collections.where((c) => c.section == section).toList()
+        collections
+            .where(
+              (c) =>
+                  c.section == section &&
+                  (!excludeCols || !excludedCollectionIds.contains(c.id)),
+            )
+            .toList()
           ..sort((a, b) => a.order.compareTo(b.order));
     final colOrderById = <String, int>{
       for (var i = 0; i < sectionCollections.length; i++)
@@ -280,7 +289,11 @@ class WorkspaceCleanupService {
 
     final sectionItems = items.where((i) => i.section == section).toList();
     final scopedItems = selectedCollectionId == null
-        ? sectionItems
+        ? (excludeCols
+              ? sectionItems
+                    .where((i) => !excludedCollectionIds.contains(i.collectionId))
+                    .toList()
+              : sectionItems)
         : sectionItems
               .where((i) => i.collectionId == selectedCollectionId)
               .toList();

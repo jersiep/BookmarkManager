@@ -151,7 +151,7 @@ class _CollectionPaneState extends State<CollectionPane> {
         : provider.regularVisibleCollectionsFor(widget.section);
 
     final selectedId = provider.selectedCollectionId(widget.section);
-    final totalCount = provider.totalItemsForSection(widget.section);
+    final totalCount = provider.allItemsCountForSection(widget.section);
     final hasExpandable = provider.hasAnyExpandableCollections(widget.section);
     final allCollapsed =
         hasExpandable && provider.areAllCollapsibleCollapsed(widget.section);
@@ -527,6 +527,34 @@ class _CollectionPaneState extends State<CollectionPane> {
                 : Icons.all_inbox_outlined,
             title: l10n.allCollections,
             count: totalCount,
+            trailingAction:
+                widget.section == BookmarkSection.youtube &&
+                    provider.hasLikedCollection
+                ? IconButton(
+                    key: const ValueKey<String>(
+                      'all_items_toggle_liked_button',
+                    ),
+                    tooltip: provider.includeLikedInAllItems
+                        ? l10n.excludeLikedFromAllTooltip
+                        : l10n.includeLikedInAllTooltip,
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(
+                      width: 28,
+                      height: 28,
+                    ),
+                    icon: Icon(
+                      provider.includeLikedInAllItems
+                          ? Icons.thumb_up_rounded
+                          : Icons.thumb_up_off_alt_outlined,
+                      size: 16,
+                      color: provider.includeLikedInAllItems
+                          ? colorScheme.primary
+                          : colorScheme.onSurfaceVariant,
+                    ),
+                    onPressed: provider.toggleIncludeLikedInAllItems,
+                  )
+                : null,
             isSelected: selectedId == null,
             onTap: () {
               provider.selectCollection(widget.section, null);
@@ -634,6 +662,7 @@ class _TopLevelCollectionTile extends StatelessWidget {
     required this.title,
     required this.count,
     this.badgeText,
+    this.trailingAction,
     required this.isSelected,
     this.isHighlighted = false,
     required this.onTap,
@@ -644,6 +673,7 @@ class _TopLevelCollectionTile extends StatelessWidget {
   final String title;
   final int count;
   final String? badgeText;
+  final Widget? trailingAction;
   final bool isSelected;
   final bool isHighlighted;
   final bool isDropHover;
@@ -694,18 +724,30 @@ class _TopLevelCollectionTile extends StatelessWidget {
               fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
             ),
           ),
-          trailing: Material(
-            color: colorScheme.surfaceContainerHighest,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-              child: Text(
-                badgeText ?? '$count',
-                style: theme.textTheme.labelSmall,
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              if (trailingAction != null) ...<Widget>[
+                trailingAction!,
+                const SizedBox(width: 4),
+              ],
+              Material(
+                color: colorScheme.surfaceContainerHighest,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 3,
+                  ),
+                  child: Text(
+                    badgeText ?? '$count',
+                    style: theme.textTheme.labelSmall,
+                  ),
+                ),
               ),
-            ),
+            ],
           ),
           onTap: onTap,
         ),

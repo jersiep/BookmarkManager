@@ -489,6 +489,7 @@ class _SectionScreenState extends State<SectionScreen> {
 
                       final listPane = BookmarkListPane(
                         section: section,
+                        scrollableHeader: !isWide,
                         onAddItem: () => _addItem(context),
                         onEditItem: (item) => _editItem(context, item),
                         onMoveItems: (ids) => _moveItems(context, ids),
@@ -742,7 +743,7 @@ class _MobileCollectionChipsBar extends StatelessWidget {
             padding: const EdgeInsets.only(right: 8),
             child: ChoiceChip(
               label: Text(
-                '${l10n.allCollections} (${provider.totalItemsForSection(section)})',
+                '${l10n.allCollections} (${provider.allItemsCountForSection(section)})',
               ),
               selected: selectedId == null,
               onSelected: (_) => provider.selectCollection(section, null),

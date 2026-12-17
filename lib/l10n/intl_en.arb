@@ -482,5 +482,8 @@
   "collectionSortCreatedDesc": "Created date (newest)",
   "collectionSortCreatedAsc": "Created date (oldest)",
   "collectionSortLockManual": "Lock current order as manual",
-  "collectionSortResetManual": "Reset to manual order"
+  "collectionSortResetManual": "Reset to manual order",
+  "includeLikedInAllLabel": "Include Liked Videos",
+  "excludeLikedFromAllTooltip": "Exclude Liked Videos from All items",
+  "includeLikedInAllTooltip": "Include Liked Videos in All items"
 }

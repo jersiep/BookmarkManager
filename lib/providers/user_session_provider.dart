@@ -324,6 +324,7 @@ class UserSessionProvider extends ChangeNotifier {
     _isSigningIn = true;
     _errorMessage = null;
     _missingOAuthConfig = false;
+    _startupProgressNotifier.value = null;
     notifyListeners();
     try {
       final signInResult = await _authService.signInWithGoogle();
@@ -333,7 +334,15 @@ class UserSessionProvider extends ChangeNotifier {
 
       _refreshGeneration++;
       dismissBackgroundSyncBanner();
-      final probed = await _capabilityService.probeAndLoad(signInResult.user);
+      _startupProgressNotifier.value = const StartupProgress(
+        stage: StartupStage.loadingYouTube,
+      );
+      final probed = await _capabilityService.probeAndLoad(
+        signInResult.user,
+        onProgress: (progress) {
+          _startupProgressNotifier.value = progress;
+        },
+      );
       _user = probed.user;
       await _securityService.saveUser(probed.user);
       await _saveCacheResult(probed);
@@ -347,6 +356,7 @@ class UserSessionProvider extends ChangeNotifier {
       return null;
     } finally {
       _isSigningIn = false;
+      _startupProgressNotifier.value = null;
       notifyListeners();
     }
   }

@@ -74,11 +74,16 @@ class GoogleAuthService implements AuthService {
         _envConfig.iosClientId.isNotEmpty) {
       clientId = _envConfig.iosClientId;
     }
+    final serverClientId = _envConfig.webClientId.isNotEmpty
+        ? _envConfig.webClientId
+        : null;
+    appLogger.i(
+      'Initializing GoogleSignIn: platform=$defaultTargetPlatform, '
+      'hasClientId=${clientId != null}, hasServerClientId=${serverClientId != null}',
+    );
     await GoogleSignIn.instance.initialize(
       clientId: clientId,
-      serverClientId: _envConfig.webClientId.isNotEmpty
-          ? _envConfig.webClientId
-          : null,
+      serverClientId: serverClientId,
     );
     _googleSignInInitialized = true;
   }
@@ -145,17 +150,25 @@ class GoogleAuthService implements AuthService {
 
     GoogleSignInAccount? account;
     if (GoogleSignIn.instance.supportsAuthenticate()) {
+      appLogger.i('GoogleSignIn: starting authenticate()');
       try {
         account = await GoogleSignIn.instance.authenticate(
           scopeHint: requiredScopes,
         );
+        appLogger.i('GoogleSignIn: authenticate() succeeded for ${account.email}');
       } on GoogleSignInException catch (e) {
-        if (e.code == GoogleSignInExceptionCode.canceled) {
+        appLogger.w(
+          'GoogleSignIn authenticate() failed: code=${e.code.name}, '
+          'description=${e.description}, details=${e.details}',
+        );
+        if (e.code == GoogleSignInExceptionCode.canceled &&
+            !_isNonUserCancelError(e.description)) {
           return null;
         }
-        throw AuthException(e.description ?? e.code.name);
+        throw AuthException(_formatNativeGoogleError(e));
       }
     } else {
+      appLogger.i('GoogleSignIn: trying attemptLightweightAuthentication()');
       final lightweight = GoogleSignIn.instance
           .attemptLightweightAuthentication();
       if (lightweight != null) {
@@ -163,12 +176,36 @@ class GoogleAuthService implements AuthService {
       }
     }
 
-    if (account == null) return null;
+    if (account == null) {
+      appLogger.i('GoogleSignIn: account is null after authentication');
+      return null;
+    }
 
     final authClient = account.authorizationClient;
-    final clientAuth =
-        await authClient.authorizationForScopes(requiredScopes) ??
-        await authClient.authorizeScopes(requiredScopes);
+    appLogger.i('GoogleSignIn: requesting scope authorization for ${account.email}');
+    final GoogleSignInClientAuthorization clientAuth;
+    try {
+      clientAuth =
+          await authClient.authorizationForScopes(requiredScopes) ??
+          await authClient.authorizeScopes(requiredScopes);
+      appLogger.i(
+        'GoogleSignIn: authorized scopes cleanly (hasAccessToken=${clientAuth.accessToken.isNotEmpty}, '
+        'hasIdToken=${account.authentication.idToken != null})',
+      );
+    } on GoogleSignInException catch (e) {
+      appLogger.w(
+        'GoogleSignIn scope authorization failed: code=${e.code.name}, '
+        'description=${e.description}, details=${e.details}',
+      );
+      if (e.code == GoogleSignInExceptionCode.canceled &&
+          !_isNonUserCancelError(e.description)) {
+        return null;
+      }
+      throw AuthException(_formatNativeGoogleError(e));
+    } catch (e) {
+      appLogger.w('GoogleSignIn scope authorization error: $e');
+      throw AuthException('Google scope authorization failed: $e');
+    }
 
     final tokens = AuthTokens(
       accessToken: clientAuth.accessToken,
@@ -187,6 +224,27 @@ class GoogleAuthService implements AuthService {
     await _securityService.saveTokens(tokens);
     await _securityService.saveUser(user);
     return AuthSignInResult(user: user, tokens: tokens);
+  }
+
+  static bool _isNonUserCancelError(String? description) {
+    if (description == null || description.trim().isEmpty) return false;
+    final lower = description.toLowerCase();
+    return lower.contains('reauth') ||
+        lower.contains('[10]') ||
+        lower.contains('10:') ||
+        lower.contains('developer') ||
+        lower.contains('failed') ||
+        lower.contains('error') ||
+        lower.contains('blocked');
+  }
+
+  static String _formatNativeGoogleError(GoogleSignInException e) {
+    final base = '${e.code.name}: ${e.description ?? e.details ?? e.code.name}';
+    final desc = (e.description ?? '').toLowerCase();
+    if (desc.contains('reauth') || desc.contains('[16]')) {
+      return '$base\nVerify that an Android OAuth Client ID (matching your app package name and keystore SHA-1) exists in the same Google Cloud project as GOOGLE_WEB_CLIENT_ID and that this account is listed under OAuth Test Users.';
+    }
+    return base;
   }
 
   Future<AuthUser> _fetchOpenIdUserInfo(String accessToken) async {

@@ -162,6 +162,7 @@ class BookmarkProvider extends ChangeNotifier {
 
   final Set<String> _selectedItemIds = <String>{};
   final Set<String> _collapsedCollectionIds = <String>{};
+  bool _includeLikedInAllItems = true;
   bool _isSyncing = false;
   int _workspaceGeneration = 0;
   final _syncErrors = <BookmarkSection, String>{};
@@ -222,6 +223,44 @@ class BookmarkProvider extends ChangeNotifier {
   bool get isVirtualWatchLaterSelected =>
       _selectedCollectionIds[BookmarkSection.youtube] == virtualWatchLaterId &&
       !hasRealWatchLaterCollection();
+
+  bool get includeLikedInAllItems => _includeLikedInAllItems;
+
+  bool get hasLikedCollection => _draft.collections.any(
+    (c) => c.section == BookmarkSection.youtube && c.isLikedVideos,
+  );
+
+  Set<String> _likedYouTubeCollectionIds() => <String>{
+    for (final c in collectionsFor(BookmarkSection.youtube))
+      if (c.isLikedVideos) c.id,
+  };
+
+  bool _shouldExcludeLiked(BookmarkSection section, String? selectedCol) =>
+      section == BookmarkSection.youtube &&
+      selectedCol == null &&
+      !_includeLikedInAllItems;
+
+  void setIncludeLikedInAllItems(bool include) {
+    if (_includeLikedInAllItems == include) return;
+    _includeLikedInAllItems = include;
+    if (!include && _selectedCollectionIds[BookmarkSection.youtube] == null) {
+      final likedIds = _likedYouTubeCollectionIds();
+      if (likedIds.isNotEmpty && _selectedItemIds.isNotEmpty) {
+        final hiddenIds = <String>{
+          for (final item in allItemsForSection(BookmarkSection.youtube))
+            if (likedIds.contains(item.collectionId)) item.id,
+        };
+        _selectedItemIds.removeAll(hiddenIds);
+      }
+    }
+    _visibleItemsCache.remove(BookmarkSection.youtube);
+    _statsCache.remove(BookmarkSection.youtube);
+    _cleanupCache.remove(BookmarkSection.youtube);
+    notifyListeners();
+  }
+
+  void toggleIncludeLikedInAllItems() =>
+      setIncludeLikedInAllItems(!_includeLikedInAllItems);
 
   BookmarkSort sortMode(BookmarkSection section) =>
       _sortModes[section] ?? BookmarkSort.manual;
@@ -589,6 +628,20 @@ class BookmarkProvider extends ChangeNotifier {
     return _index.totalItemsBySection[section] ?? 0;
   }
 
+  int allItemsCountForSection(BookmarkSection section) {
+    final total = totalItemsForSection(section);
+    if (section != BookmarkSection.youtube || _includeLikedInAllItems) {
+      return total;
+    }
+    var likedCount = 0;
+    for (final col in collectionsFor(BookmarkSection.youtube)) {
+      if (col.isLikedVideos) {
+        likedCount += itemCountForCollection(col.id);
+      }
+    }
+    return total - likedCount;
+  }
+
   List<BookmarkItem> allItemsForSection(BookmarkSection section) {
     return _index.itemsBySection[section] ?? const <BookmarkItem>[];
   }
@@ -610,16 +663,29 @@ class BookmarkProvider extends ChangeNotifier {
     final source = selectedCol != null
         ? (_index.itemsByCollectionId[selectedCol] ?? const <BookmarkItem>[])
         : (_index.itemsBySection[section] ?? const <BookmarkItem>[]);
+    final excludeLiked = _shouldExcludeLiked(section, selectedCol);
+    final likedIds = excludeLiked
+        ? _likedYouTubeCollectionIds()
+        : const <String>{};
 
     final List<BookmarkItem> filtered;
     if (query.isEmpty) {
       filtered = selectedCol != null
           ? List<BookmarkItem>.from(source)
-          : source.where((i) => i.section == section).toList();
+          : (excludeLiked && likedIds.isNotEmpty
+                ? source
+                      .where(
+                        (i) =>
+                            i.section == section &&
+                            !likedIds.contains(i.collectionId),
+                      )
+                      .toList()
+                : source.where((i) => i.section == section).toList());
     } else {
       filtered = <BookmarkItem>[];
       for (final item in source) {
         if (item.section != section) continue;
+        if (excludeLiked && likedIds.contains(item.collectionId)) continue;
         final matches =
             item.title.toLowerCase().contains(query) ||
             item.url.toLowerCase().contains(query) ||
@@ -700,8 +766,20 @@ class BookmarkProvider extends ChangeNotifier {
       return cached.stats;
     }
 
-    final sectionCollections = collectionsFor(section);
-    final sectionItems = allItemsForSection(section);
+    final excludeLiked = _shouldExcludeLiked(section, selectedCol);
+    final likedIds = excludeLiked
+        ? _likedYouTubeCollectionIds()
+        : const <String>{};
+    final allCols = collectionsFor(section);
+    final allItems = allItemsForSection(section);
+    final sectionCollectionCount = excludeLiked && likedIds.isNotEmpty
+        ? allCols.where((c) => !likedIds.contains(c.id)).length
+        : allCols.length;
+    final sectionItems = excludeLiked && likedIds.isNotEmpty
+        ? allItems
+              .where((i) => !likedIds.contains(i.collectionId))
+              .toList(growable: false)
+        : allItems;
     final visible = visibleItems(section);
 
     DateTime? oldest;
@@ -717,7 +795,7 @@ class BookmarkProvider extends ChangeNotifier {
     }
 
     final stats = WorkspaceStats(
-      collectionCount: sectionCollections.length,
+      collectionCount: sectionCollectionCount,
       totalItemCount: sectionItems.length,
       visibleItemCount: visible.length,
       oldestDate: oldest,
@@ -1128,6 +1206,9 @@ class BookmarkProvider extends ChangeNotifier {
       collections: _draft.collections,
       items: _draft.items,
       selectedCollectionId: selectedCol,
+      excludedCollectionIds: _shouldExcludeLiked(section, selectedCol)
+          ? _likedYouTubeCollectionIds()
+          : const <String>{},
     );
     _cleanupCache[section] = _CleanupCacheEntry(
       workingRevision: _workingRevision,

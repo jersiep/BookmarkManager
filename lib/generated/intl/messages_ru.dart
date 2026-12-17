@@ -334,6 +334,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "Добавьте запись вручную, импортируйте или выберите другую коллекцию",
     ),
     "emptyListTitle": MessageLookupByLibrary.simpleMessage("Список пуст"),
+    "excludeLikedFromAllTooltip": MessageLookupByLibrary.simpleMessage(
+      "Исключить «Понравившиеся» из «Все элементы»",
+    ),
     "expandAllFolders": MessageLookupByLibrary.simpleMessage(
       "Развернуть все папки",
     ),
@@ -464,6 +467,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "inactiveSubsSummary": m14,
     "inactiveSubsUnsubscribeButton": m15,
     "inactiveSubsUnsubscribing": m16,
+    "includeLikedInAllLabel": MessageLookupByLibrary.simpleMessage(
+      "Включая «Понравившиеся»",
+    ),
+    "includeLikedInAllTooltip": MessageLookupByLibrary.simpleMessage(
+      "Включить «Понравившиеся» в «Все элементы»",
+    ),
     "invalidYouTubeVideo": m17,
     "languageEn": MessageLookupByLibrary.simpleMessage("English"),
     "languageLabel": MessageLookupByLibrary.simpleMessage("Язык"),

@@ -857,4 +857,97 @@ void main() {
     expect(provider.highlightedCollectionId, isNull);
     expect(provider.highlightedItemId, isNull);
   });
+
+  test('includeLikedInAllItems defaults to true and excludes Liked Videos from All items when disabled', () {
+    final now = DateTime.utc(2026, 6, 1);
+    provider.loadInitialSnapshot(
+      collections: <BookmarkCollection>[
+        BookmarkCollection(
+          id: 'yt_ll',
+          section: BookmarkSection.youtube,
+          title: 'Liked Videos',
+          externalId: 'LL',
+          order: 0,
+          createdAt: now,
+          updatedAt: now,
+        ),
+        BookmarkCollection(
+          id: 'yt_pl',
+          section: BookmarkSection.youtube,
+          title: 'Tech Queue',
+          externalId: 'PL_1',
+          order: 1,
+          createdAt: now,
+          updatedAt: now,
+        ),
+      ],
+      items: <BookmarkItem>[
+        BookmarkItem(
+          id: 'v_liked_1',
+          section: BookmarkSection.youtube,
+          collectionId: 'yt_ll',
+          title: 'Liked Talk',
+          url: 'https://www.youtube.com/watch?v=11111111111',
+          order: 0,
+          addedAt: now,
+          updatedAt: now,
+        ),
+        BookmarkItem(
+          id: 'v_liked_deleted',
+          section: BookmarkSection.youtube,
+          collectionId: 'yt_ll',
+          title: 'Deleted video',
+          url: 'https://www.youtube.com/watch?v=22222222222',
+          order: 1,
+          addedAt: now,
+          updatedAt: now,
+        ),
+        BookmarkItem(
+          id: 'v_pl_1',
+          section: BookmarkSection.youtube,
+          collectionId: 'yt_pl',
+          title: 'Playlist Talk',
+          url: 'https://www.youtube.com/watch?v=33333333333',
+          order: 0,
+          addedAt: now,
+          updatedAt: now,
+        ),
+      ],
+    );
+
+    expect(provider.includeLikedInAllItems, isTrue);
+    expect(provider.hasLikedCollection, isTrue);
+    expect(provider.allItemsCountForSection(BookmarkSection.youtube), 3);
+    expect(provider.visibleItems(BookmarkSection.youtube).length, 3);
+    expect(provider.statsFor(BookmarkSection.youtube).totalItemCount, 3);
+    expect(
+      provider.analyzeCleanup(BookmarkSection.youtube).unavailableVideoIds,
+      <String>['v_liked_deleted'],
+    );
+
+    // Exclude Liked Videos from All items.
+    provider.setIncludeLikedInAllItems(false);
+    expect(provider.includeLikedInAllItems, isFalse);
+    expect(provider.allItemsCountForSection(BookmarkSection.youtube), 1);
+    expect(
+      provider.visibleItems(BookmarkSection.youtube).map((i) => i.id).toList(),
+      <String>['v_pl_1'],
+    );
+    expect(provider.statsFor(BookmarkSection.youtube).totalItemCount, 1);
+    expect(provider.statsFor(BookmarkSection.youtube).collectionCount, 1);
+    expect(
+      provider.analyzeCleanup(BookmarkSection.youtube).unavailableVideoIds,
+      isEmpty,
+    );
+
+    // Selecting Liked Videos directly still displays all Liked Videos.
+    provider.selectCollection(BookmarkSection.youtube, 'yt_ll');
+    expect(provider.visibleItems(BookmarkSection.youtube).length, 2);
+
+    // Switching back to All items and re-enabling includes Liked Videos again.
+    provider.selectCollection(BookmarkSection.youtube, null);
+    provider.setIncludeLikedInAllItems(true);
+    expect(provider.allItemsCountForSection(BookmarkSection.youtube), 3);
+    expect(provider.visibleItems(BookmarkSection.youtube).length, 3);
+  });
 }

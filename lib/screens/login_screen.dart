@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 import '../generated/l10n.dart';
 import '../providers/bookmark_provider.dart';
 import '../providers/user_session_provider.dart';
+import '../services/account_capability_service.dart';
+import 'startup_loading_screen.dart';
 
 enum _DemoPreset { both, youtubeOnly, chromeOnly }
 
@@ -134,8 +136,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                 width: 18,
                                 height: 18,
                                 child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: colorScheme.onPrimary,
+                                  strokeWidth: 2.2,
+                                  color: colorScheme.primary,
                                 ),
                               )
                             : const Icon(Icons.login),
@@ -148,6 +150,71 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                         ),
                       ),
+                      if (session.isSigningIn) ...<Widget>[
+                        const SizedBox(height: 12),
+                        ValueListenableBuilder<StartupProgress?>(
+                          valueListenable: session.startupProgressListenable,
+                          builder: (context, progress, _) {
+                            final stageText = switch (progress?.stage) {
+                              StartupStage.loadingYouTube =>
+                                l10n.startupLoadingYouTube,
+                              StartupStage.loadingChrome =>
+                                l10n.startupLoadingChrome,
+                              StartupStage.restoringSession || null =>
+                                l10n.signingInProgress,
+                            };
+                            final detailText =
+                                StartupLoadingScreen.formatProgressDetail(
+                                  l10n,
+                                  progress,
+                                );
+                            return Material(
+                              color: colorScheme.surfaceContainerHighest,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.all(14),
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: <Widget>[
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(999),
+                                      child: LinearProgressIndicator(
+                                        minHeight: 6,
+                                        value: progress?.fraction,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 10),
+                                    Text(
+                                      stageText,
+                                      style: theme.textTheme.bodyMedium
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w600,
+                                            color: colorScheme.onSurface,
+                                          ),
+                                    ),
+                                    if (detailText != null) ...<Widget>[
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        detailText,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.bodySmall
+                                            ?.copyWith(
+                                              color: colorScheme.primary,
+                                              fontWeight: FontWeight.w500,
+                                            ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ],
                       if (session.errorMessage != null) ...<Widget>[
                         const SizedBox(height: 12),
                         Material(

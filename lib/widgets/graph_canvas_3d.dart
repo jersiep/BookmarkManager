@@ -241,7 +241,7 @@ class _GraphCanvas3DState extends State<GraphCanvas3D>
                       1800.0,
                     );
                   } else {
-                    final dyaw = details.focalPointDelta.dx * 0.0075;
+                    final dyaw = -details.focalPointDelta.dx * 0.0075;
                     final dpitch = -details.focalPointDelta.dy * 0.0075;
                     _yaw += dyaw;
                     _pitch = (_pitch + dpitch).clamp(-1.45, 1.45);

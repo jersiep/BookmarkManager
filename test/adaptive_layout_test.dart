@@ -1310,10 +1310,28 @@ void main() {
       final compactList = tester.widget<ListView>(listViewFinder);
       expect(compactList.itemExtent!, lessThan(listView.itemExtent!));
 
-      // Resize to narrow mobile viewport and verify indexed list + scrollbar still lay out cleanly.
+      // Resize to narrow mobile viewport and verify whole-screen scrolling with scrollable header.
       tester.view.physicalSize = const Size(466, 1010) * 2;
       await tester.pump(const Duration(milliseconds: 200));
       expect(find.byType(BookmarkListPane), findsOneWidget);
+
+      final mobileScrollFinder = find.descendant(
+        of: find.byType(BookmarkListPane),
+        matching: find.byType(CustomScrollView),
+      );
+      expect(mobileScrollFinder, findsOneWidget);
+      final mobileScroll = tester.widget<CustomScrollView>(mobileScrollFinder);
+      mobileScroll.controller!.jumpTo(0);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.textContaining('Collections:'), findsOneWidget);
+
+      mobileScroll.controller!.jumpTo(compactList.itemExtent! * 40);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.textContaining('Collections:'), findsNothing);
+      expect(
+        find.text(bookmarks.visibleItems(BookmarkSection.chrome)[40].title),
+        findsOneWidget,
+      );
     },
   );
 
@@ -1628,6 +1646,94 @@ void main() {
       final itemTile = tester.widget<BookmarkTile>(highlightedItemTileFinder);
       expect(itemTile.isHighlighted, isTrue);
       expect(itemTile.isSelected, isTrue);
+    },
+  );
+
+  testWidgets(
+    'toggles excluding and including Liked Videos inside YouTube All items via CollectionPane and BookmarkListPane',
+    (tester) async {
+      tester.view.physicalSize = const Size(1194, 834) * 2;
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+
+      final app = await _createTestApp();
+      await tester.pumpWidget(app);
+      await tester.pump(const Duration(milliseconds: 200));
+
+      await tester.tap(find.text('Demo Access'));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 300));
+
+      final now = DateTime.utc(2026, 6, 1);
+      final provider = tester
+          .element(find.byType(CollectionPane))
+          .read<BookmarkProvider>();
+      provider.loadInitialSnapshot(
+        collections: <BookmarkCollection>[
+          BookmarkCollection(
+            id: 'yt_ll',
+            section: BookmarkSection.youtube,
+            title: 'Liked Videos',
+            externalId: 'LL',
+            order: 0,
+            createdAt: now,
+            updatedAt: now,
+          ),
+          BookmarkCollection(
+            id: 'yt_pl1',
+            section: BookmarkSection.youtube,
+            title: 'Tech Playlist',
+            externalId: 'PL_1',
+            order: 1,
+            createdAt: now,
+            updatedAt: now,
+          ),
+        ],
+        items: <BookmarkItem>[
+          BookmarkItem(
+            id: 'v_ll_1',
+            section: BookmarkSection.youtube,
+            collectionId: 'yt_ll',
+            title: 'Hidden When Excluded Video',
+            url: 'https://www.youtube.com/watch?v=11111111111',
+            order: 0,
+            addedAt: now,
+            updatedAt: now,
+          ),
+          BookmarkItem(
+            id: 'v_pl_1',
+            section: BookmarkSection.youtube,
+            collectionId: 'yt_pl1',
+            title: 'Always Visible Playlist Video',
+            url: 'https://www.youtube.com/watch?v=22222222222',
+            order: 0,
+            addedAt: now,
+            updatedAt: now,
+          ),
+        ],
+      );
+      await tester.pump(const Duration(milliseconds: 200));
+
+      expect(find.text('Hidden When Excluded Video'), findsOneWidget);
+      expect(find.text('Always Visible Playlist Video'), findsOneWidget);
+
+      // Toggle off via CollectionPane icon button inside All items row.
+      await tester.tap(
+        find.byKey(const ValueKey<String>('all_items_toggle_liked_button')),
+      );
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.text('Hidden When Excluded Video'), findsNothing);
+      expect(find.text('Always Visible Playlist Video'), findsOneWidget);
+      expect(provider.allItemsCountForSection(BookmarkSection.youtube), 1);
+
+      // Toggle back on via BookmarkListPane filter chip.
+      await tester.tap(
+        find.byKey(const ValueKey<String>('all_items_include_liked_chip')),
+      );
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.text('Hidden When Excluded Video'), findsOneWidget);
+      expect(find.text('Always Visible Playlist Video'), findsOneWidget);
+      expect(provider.allItemsCountForSection(BookmarkSection.youtube), 2);
     },
   );
 }

@@ -8,6 +8,38 @@ import '../services/account_capability_service.dart';
 class StartupLoadingScreen extends StatelessWidget {
   const StartupLoadingScreen({super.key});
 
+  static String? formatProgressDetail(S l10n, StartupProgress? progress) {
+    final stage = progress?.stage;
+    final detail = progress?.detail;
+    if (stage == StartupStage.loadingYouTube &&
+        detail != null &&
+        progress?.total != null &&
+        progress!.total! > 0) {
+      return l10n.startupImportingVideos(
+        detail,
+        progress.itemsLoaded,
+        progress.total!,
+        progress.playlistsTotal ?? 0,
+      );
+    }
+    if (stage == StartupStage.loadingYouTube &&
+        detail != null &&
+        progress?.completed != null &&
+        progress?.total != null) {
+      return l10n.startupImportingPlaylistStart(
+        detail,
+        progress!.completed!,
+        progress.total!,
+      );
+    }
+    if (stage == StartupStage.loadingChrome && detail != null) {
+      return progress!.itemsLoaded > 0
+          ? l10n.startupImportedChromeCount(detail, progress.itemsLoaded)
+          : l10n.startupImportingChromeProfile(detail);
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = S.of(context);
@@ -35,37 +67,7 @@ class StartupLoadingScreen extends StatelessWidget {
                         StartupStage.restoringSession || null =>
                           l10n.startupRestoringSession,
                       };
-
-                      String? detailText;
-                      final detail = progress?.detail;
-                      if (stage == StartupStage.loadingYouTube &&
-                          detail != null &&
-                          progress?.total != null &&
-                          progress!.total! > 0) {
-                        detailText = l10n.startupImportingVideos(
-                          detail,
-                          progress.itemsLoaded,
-                          progress.total!,
-                          progress.playlistsTotal ?? 0,
-                        );
-                      } else if (stage == StartupStage.loadingYouTube &&
-                          detail != null &&
-                          progress?.completed != null &&
-                          progress?.total != null) {
-                        detailText = l10n.startupImportingPlaylistStart(
-                          detail,
-                          progress!.completed!,
-                          progress.total!,
-                        );
-                      } else if (stage == StartupStage.loadingChrome &&
-                          detail != null) {
-                        detailText = progress!.itemsLoaded > 0
-                            ? l10n.startupImportedChromeCount(
-                                detail,
-                                progress.itemsLoaded,
-                              )
-                            : l10n.startupImportingChromeProfile(detail);
-                      }
+                      final detailText = formatProgressDetail(l10n, progress);
 
                       return Column(
                         mainAxisSize: MainAxisSize.min,

@@ -2614,6 +2614,36 @@ class S {
       args: [],
     );
   }
+
+  /// `Включая «Понравившиеся»`
+  String get includeLikedInAllLabel {
+    return Intl.message(
+      'Включая «Понравившиеся»',
+      name: 'includeLikedInAllLabel',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Исключить «Понравившиеся» из «Все элементы»`
+  String get excludeLikedFromAllTooltip {
+    return Intl.message(
+      'Исключить «Понравившиеся» из «Все элементы»',
+      name: 'excludeLikedFromAllTooltip',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Включить «Понравившиеся» в «Все элементы»`
+  String get includeLikedInAllTooltip {
+    return Intl.message(
+      'Включить «Понравившиеся» в «Все элементы»',
+      name: 'includeLikedInAllTooltip',
+      desc: '',
+      args: [],
+    );
+  }
 }
 
 class AppLocalizationDelegate extends LocalizationsDelegate<S> {

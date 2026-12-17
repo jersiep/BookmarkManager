@@ -326,6 +326,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "Add an item manually, import data, or select another collection",
     ),
     "emptyListTitle": MessageLookupByLibrary.simpleMessage("No items"),
+    "excludeLikedFromAllTooltip": MessageLookupByLibrary.simpleMessage(
+      "Exclude Liked Videos from All items",
+    ),
     "expandAllFolders": MessageLookupByLibrary.simpleMessage(
       "Expand all folders",
     ),
@@ -448,6 +451,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "inactiveSubsSummary": m14,
     "inactiveSubsUnsubscribeButton": m15,
     "inactiveSubsUnsubscribing": m16,
+    "includeLikedInAllLabel": MessageLookupByLibrary.simpleMessage(
+      "Include Liked Videos",
+    ),
+    "includeLikedInAllTooltip": MessageLookupByLibrary.simpleMessage(
+      "Include Liked Videos in All items",
+    ),
     "invalidYouTubeVideo": m17,
     "languageEn": MessageLookupByLibrary.simpleMessage("English"),
     "languageLabel": MessageLookupByLibrary.simpleMessage("Language"),

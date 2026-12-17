@@ -21,6 +21,7 @@ class BookmarkListPane extends StatefulWidget {
     required this.onDeleteItems,
     required this.onReloadFromSource,
     required this.onImportExport,
+    this.scrollableHeader = false,
   });
 
   final BookmarkSection section;
@@ -30,6 +31,7 @@ class BookmarkListPane extends StatefulWidget {
   final ValueChanged<List<String>> onDeleteItems;
   final VoidCallback onReloadFromSource;
   final VoidCallback onImportExport;
+  final bool scrollableHeader;
 
   @override
   State<BookmarkListPane> createState() => _BookmarkListPaneState();
@@ -38,6 +40,7 @@ class BookmarkListPane extends StatefulWidget {
 class _BookmarkListPaneState extends State<BookmarkListPane> {
   late final TextEditingController _searchController;
   late final ScrollController _scrollController;
+  final GlobalKey _scrollableHeaderKey = GlobalKey();
   String? _lastSelectedCollectionId;
   int _lastHandledFocusId = 0;
 
@@ -105,11 +108,15 @@ class _BookmarkListPaneState extends State<BookmarkListPane> {
         final targetIdx = visible.indexWhere((i) => i.id == targetItemId);
         if (targetIdx >= 0) {
           final pos = _scrollController.position;
+          final headerBox =
+              _scrollableHeaderKey.currentContext?.findRenderObject()
+                  as RenderBox?;
+          final headerOffset = headerBox?.size.height ?? 0.0;
           final targetOffset =
-              (targetIdx * itemExtent - pos.viewportDimension * 0.35).clamp(
-                0.0,
-                pos.maxScrollExtent,
-              );
+              (headerOffset +
+                      targetIdx * itemExtent -
+                      pos.viewportDimension * 0.35)
+                  .clamp(0.0, pos.maxScrollExtent);
           _scrollController.jumpTo(targetOffset);
         }
       });
@@ -149,88 +156,111 @@ class _BookmarkListPaneState extends State<BookmarkListPane> {
       );
     }
 
-    final header = _BookmarkListHeader(
+    final isVirtualWatchLater =
+        widget.section == BookmarkSection.youtube &&
+        bookmarkProvider.isVirtualWatchLaterSelected;
+
+    Widget buildHeader({required bool compactHeader}) => _BookmarkListHeader(
       section: widget.section,
       searchController: _searchController,
       searchQuery: searchQuery,
       canReorder: canReorder,
       visibleCount: visible.length,
+      compactHeader: compactHeader,
       onAddItem: widget.onAddItem,
-      onMoveItems: widget.onMoveItems,
-      onDeleteItems: widget.onDeleteItems,
       onReloadFromSource: widget.onReloadFromSource,
       onImportExport: widget.onImportExport,
     );
 
-    final isVirtualWatchLater =
-        widget.section == BookmarkSection.youtube &&
-        bookmarkProvider.isVirtualWatchLaterSelected;
-
     return LayoutBuilder(
       builder: (context, constraints) {
         final isTightHeight = constraints.maxHeight < 420;
+        final useScrollableHeader = widget.scrollableHeader || isTightHeight;
         if (isVirtualWatchLater) {
           return _WatchLaterUnavailableView(
             onImportTakeout: widget.onImportExport,
           );
         }
-        if (isTightHeight) {
-          final compactHeader = _BookmarkListHeader(
-            section: widget.section,
-            searchController: _searchController,
-            searchQuery: searchQuery,
-            canReorder: canReorder,
-            visibleCount: visible.length,
-            compactHeader: true,
-            onAddItem: widget.onAddItem,
-            onMoveItems: widget.onMoveItems,
-            onDeleteItems: widget.onDeleteItems,
-            onReloadFromSource: widget.onReloadFromSource,
-            onImportExport: widget.onImportExport,
-          );
-          return Scrollbar(
-            controller: _scrollController,
-            interactive: true,
-            child: CustomScrollView(
-              controller: _scrollController,
-              slivers: <Widget>[
-                SliverToBoxAdapter(child: compactHeader),
-                if (visible.isEmpty)
-                  const SliverToBoxAdapter(child: _EmptyListPlaceholder())
-                else if (canReorder)
-                  SliverPadding(
-                    padding: const EdgeInsets.all(12),
-                    sliver: SliverReorderableList(
-                      itemCount: visible.length,
-                      onReorderItem: (oldIndex, newIndex) => bookmarkProvider
-                          .reorderItems(widget.section, oldIndex, newIndex),
-                      itemBuilder: (context, index) => SizedBox(
-                        key: ValueKey<String>(visible[index].id),
-                        height: itemExtent,
-                        child: buildTile(index, reorderable: true),
+        if (useScrollableHeader) {
+          final scrollableHeaderWidget = buildHeader(compactHeader: true);
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              if (selectedIds.isNotEmpty)
+                _SelectionActionBar(
+                  section: widget.section,
+                  selectedIds: selectedIds,
+                  onMoveItems: widget.onMoveItems,
+                  onDeleteItems: widget.onDeleteItems,
+                  compact: true,
+                ),
+              Expanded(
+                child: Scrollbar(
+                  controller: _scrollController,
+                  thumbVisibility: visible.length > 30,
+                  interactive: true,
+                  child: CustomScrollView(
+                    controller: _scrollController,
+                    slivers: <Widget>[
+                      SliverToBoxAdapter(
+                        child: KeyedSubtree(
+                          key: _scrollableHeaderKey,
+                          child: scrollableHeaderWidget,
+                        ),
                       ),
-                    ),
-                  )
-                else
-                  SliverPadding(
-                    padding: const EdgeInsets.all(12),
-                    sliver: SliverFixedExtentList.builder(
-                      itemExtent: itemExtent,
-                      addAutomaticKeepAlives: false,
-                      itemCount: visible.length,
-                      itemBuilder: (context, index) =>
-                          buildTile(index, reorderable: false),
-                    ),
+                      if (visible.isEmpty)
+                        const SliverFillRemaining(
+                          hasScrollBody: false,
+                          child: _EmptyListPlaceholder(),
+                        )
+                      else if (canReorder)
+                        SliverPadding(
+                          padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
+                          sliver: SliverReorderableList(
+                            itemCount: visible.length,
+                            onReorderItem: (oldIndex, newIndex) =>
+                                bookmarkProvider.reorderItems(
+                                  widget.section,
+                                  oldIndex,
+                                  newIndex,
+                                ),
+                            itemBuilder: (context, index) => SizedBox(
+                              key: ValueKey<String>(visible[index].id),
+                              height: itemExtent,
+                              child: buildTile(index, reorderable: true),
+                            ),
+                          ),
+                        )
+                      else
+                        SliverPadding(
+                          padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
+                          sliver: SliverFixedExtentList.builder(
+                            itemExtent: itemExtent,
+                            addAutomaticKeepAlives: false,
+                            itemCount: visible.length,
+                            itemBuilder: (context, index) =>
+                                buildTile(index, reorderable: false),
+                          ),
+                        ),
+                    ],
                   ),
-              ],
-            ),
+                ),
+              ),
+            ],
           );
         }
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            header,
+            buildHeader(compactHeader: false),
+            if (selectedIds.isNotEmpty)
+              _SelectionActionBar(
+                section: widget.section,
+                selectedIds: selectedIds,
+                onMoveItems: widget.onMoveItems,
+                onDeleteItems: widget.onDeleteItems,
+              ),
             Expanded(
               child: visible.isEmpty
                   ? const _EmptyListPlaceholder()
@@ -291,8 +321,6 @@ class _BookmarkListHeader extends StatelessWidget {
     required this.visibleCount,
     this.compactHeader = false,
     required this.onAddItem,
-    required this.onMoveItems,
-    required this.onDeleteItems,
     required this.onReloadFromSource,
     required this.onImportExport,
   });
@@ -304,8 +332,6 @@ class _BookmarkListHeader extends StatelessWidget {
   final int visibleCount;
   final bool compactHeader;
   final VoidCallback onAddItem;
-  final ValueChanged<List<String>> onMoveItems;
-  final ValueChanged<List<String>> onDeleteItems;
   final VoidCallback onReloadFromSource;
   final VoidCallback onImportExport;
 
@@ -329,7 +355,6 @@ class _BookmarkListHeader extends StatelessWidget {
 
     final stats = bookmarkProvider.statsFor(section);
     final sort = bookmarkProvider.sortMode(section);
-    final selectedIds = bookmarkProvider.selectedItemIdsFor(section);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -480,6 +505,29 @@ class _BookmarkListHeader extends StatelessWidget {
               ),
               SizedBox(height: compactHeader ? 6 : 12),
               StatsSummaryBar(stats: stats),
+              if (section == BookmarkSection.youtube &&
+                  bookmarkProvider.selectedCollectionId(section) == null &&
+                  bookmarkProvider.hasLikedCollection) ...<Widget>[
+                SizedBox(height: compactHeader ? 4 : 8),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: FilterChip(
+                    key: const ValueKey<String>(
+                      'all_items_include_liked_chip',
+                    ),
+                    visualDensity: VisualDensity.compact,
+                    avatar: Icon(
+                      bookmarkProvider.includeLikedInAllItems
+                          ? Icons.thumb_up_rounded
+                          : Icons.thumb_up_off_alt_outlined,
+                      size: 16,
+                    ),
+                    label: Text(l10n.includeLikedInAllLabel),
+                    selected: bookmarkProvider.includeLikedInAllItems,
+                    onSelected: bookmarkProvider.setIncludeLikedInAllItems,
+                  ),
+                ),
+              ],
               if (!canReorder && visibleCount > 1) ...<Widget>[
                 SizedBox(height: compactHeader ? 4 : 8),
                 Text(
@@ -492,70 +540,96 @@ class _BookmarkListHeader extends StatelessWidget {
             ],
           ),
         ),
-        if (selectedIds.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-            child: Material(
-              color: colorScheme.primaryContainer,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 8,
-                ),
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  alignment: WrapAlignment.spaceBetween,
-                  children: <Widget>[
-                    Text(
-                      l10n.selectedCount(selectedIds.length),
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: colorScheme.onPrimaryContainer,
-                      ),
-                    ),
-                    Wrap(
-                      spacing: 6,
-                      children: <Widget>[
-                        TextButton(
-                          onPressed: () =>
-                              bookmarkProvider.selectAllVisible(section),
-                          child: Text(l10n.selectAll),
-                        ),
-                        TextButton.icon(
-                          onPressed: () => onMoveItems(selectedIds.toList()),
-                          icon: const Icon(Icons.drive_file_move, size: 16),
-                          label: Text(l10n.moveToAction),
-                        ),
-                        TextButton.icon(
-                          onPressed: () => onDeleteItems(selectedIds.toList()),
-                          icon: Icon(
-                            Icons.delete_outline,
-                            size: 16,
-                            color: colorScheme.error,
-                          ),
-                          label: Text(
-                            l10n.deleteAction,
-                            style: TextStyle(color: colorScheme.error),
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: l10n.clearSelection,
-                          icon: const Icon(Icons.close, size: 18),
-                          onPressed: bookmarkProvider.clearSelection,
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
         const Divider(height: 1),
       ],
+    );
+  }
+}
+
+class _SelectionActionBar extends StatelessWidget {
+  const _SelectionActionBar({
+    required this.section,
+    required this.selectedIds,
+    required this.onMoveItems,
+    required this.onDeleteItems,
+    this.compact = false,
+  });
+
+  final BookmarkSection section;
+  final Set<String> selectedIds;
+  final ValueChanged<List<String>> onMoveItems;
+  final ValueChanged<List<String>> onDeleteItems;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = S.of(context);
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final bookmarkProvider = context.read<BookmarkProvider>();
+
+    return Padding(
+      padding: compact
+          ? const EdgeInsets.fromLTRB(12, 6, 12, 6)
+          : const EdgeInsets.fromLTRB(16, 10, 16, 6),
+      child: Material(
+        color: colorScheme.primaryContainer,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: 14,
+            vertical: 8,
+          ),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            alignment: WrapAlignment.spaceBetween,
+            children: <Widget>[
+              Text(
+                l10n.selectedCount(selectedIds.length),
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: colorScheme.onPrimaryContainer,
+                ),
+              ),
+              Wrap(
+                spacing: 6,
+                children: <Widget>[
+                  TextButton(
+                    onPressed: () =>
+                        bookmarkProvider.selectAllVisible(section),
+                    child: Text(l10n.selectAll),
+                  ),
+                  TextButton.icon(
+                    onPressed: () => onMoveItems(selectedIds.toList()),
+                    icon: const Icon(Icons.drive_file_move, size: 16),
+                    label: Text(l10n.moveToAction),
+                  ),
+                  TextButton.icon(
+                    onPressed: () => onDeleteItems(selectedIds.toList()),
+                    icon: Icon(
+                      Icons.delete_outline,
+                      size: 16,
+                      color: colorScheme.error,
+                    ),
+                    label: Text(
+                      l10n.deleteAction,
+                      style: TextStyle(color: colorScheme.error),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: l10n.clearSelection,
+                    icon: const Icon(Icons.close, size: 18),
+                    onPressed: bookmarkProvider.clearSelection,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

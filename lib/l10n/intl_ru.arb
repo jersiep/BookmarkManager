@@ -498,5 +498,8 @@
   "collectionSortCreatedDesc": "Дата создания (сначала новые)",
   "collectionSortCreatedAsc": "Дата создания (сначала старые)",
   "collectionSortLockManual": "Закрепить как ручной порядок",
-  "collectionSortResetManual": "Сбросить в ручной порядок"
+  "collectionSortResetManual": "Сбросить в ручной порядок",
+  "includeLikedInAllLabel": "Включая «Понравившиеся»",
+  "excludeLikedFromAllTooltip": "Исключить «Понравившиеся» из «Все элементы»",
+  "includeLikedInAllTooltip": "Включить «Понравившиеся» в «Все элементы»"
 }
