@@ -242,8 +242,17 @@ class MessageLookup extends MessageLookupByLibrary {
     "changesSavedSuccess": MessageLookupByLibrary.simpleMessage(
       "Изменения сохранены и синхронизированы",
     ),
+    "chooseChromeFolderAction": MessageLookupByLibrary.simpleMessage(
+      "Выбрать папку / файл Chrome",
+    ),
+    "chromeAccessDeniedShort": MessageLookupByLibrary.simpleMessage(
+      "macOS заблокировала чтение папки профилей Chrome.",
+    ),
     "chromeFileChanged": MessageLookupByLibrary.simpleMessage(
       "Файл закладок Chrome изменился. Перед сохранением заново загрузите профиль.",
+    ),
+    "chromeMacPermissionHint": MessageLookupByLibrary.simpleMessage(
+      "macOS ограничивает доступ к данным профиля Chrome. Разрешите доступ только к папке Chrome в разделе «Файлы и папки», либо выдайте приложению «Полный доступ к диску» (добавьте приложение через «+» или перетащите из Finder и перезапустите его). Также можно выбрать папку или файл профиля вручную.",
     ),
     "clearSearch": MessageLookupByLibrary.simpleMessage("Очистить поиск"),
     "clearSelection": MessageLookupByLibrary.simpleMessage("Сбросить выбор"),
@@ -516,11 +525,23 @@ class MessageLookup extends MessageLookupByLibrary {
     "noLocalChromeProfiles": MessageLookupByLibrary.simpleMessage(
       "Локальные профили Chrome/Chromium/Edge/Brave на этом устройстве не обнаружены.",
     ),
+    "noProfilesInSelectedFolder": MessageLookupByLibrary.simpleMessage(
+      "В выбранной папке не найден файл закладок Chrome (Bookmarks).",
+    ),
     "notesLabel": MessageLookupByLibrary.simpleMessage("Заметки"),
     "oauthConfigMissing": MessageLookupByLibrary.simpleMessage(
       "Не заданы OAuth Client ID в .env (см. .env.example и README.md) или нативная конфигурация платформы.",
     ),
     "openAction": MessageLookupByLibrary.simpleMessage("Открыть"),
+    "openMacFilesAndFoldersSettings": MessageLookupByLibrary.simpleMessage(
+      "Файлы и папки (Chrome)",
+    ),
+    "openMacFullDiskAccessSettings": MessageLookupByLibrary.simpleMessage(
+      "Полный доступ к диску",
+    ),
+    "openSystemSettings": MessageLookupByLibrary.simpleMessage(
+      "Открыть системные настройки",
+    ),
     "parentFolderLabel": MessageLookupByLibrary.simpleMessage(
       "Родительская папка",
     ),
@@ -565,6 +586,12 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "reorderHandleTooltip": MessageLookupByLibrary.simpleMessage(
       "Изменить порядок",
+    ),
+    "rescanProfilesAction": MessageLookupByLibrary.simpleMessage(
+      "Повторить поиск",
+    ),
+    "revealAppInFinder": MessageLookupByLibrary.simpleMessage(
+      "Показать приложение в Finder",
     ),
     "rootLevel": MessageLookupByLibrary.simpleMessage("Корневой уровень"),
     "save": MessageLookupByLibrary.simpleMessage("Сохранить"),

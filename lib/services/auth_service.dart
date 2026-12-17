@@ -139,6 +139,17 @@ class GoogleAuthService implements AuthService {
   }
 
   Future<AuthSignInResult?> _signInNativeGoogle() async {
+    // google_sign_in_ios throws NSInvalidArgumentException inside authenticate()
+    // when neither clientId nor Info.plist GIDClientID is configured.
+    if (!kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.iOS ||
+            defaultTargetPlatform == TargetPlatform.macOS) &&
+        _envConfig.iosClientId.isEmpty) {
+      throw const AuthException(
+        'Missing GOOGLE_IOS_CLIENT_ID in .env',
+        isMissingConfig: true,
+      );
+    }
     try {
       await _ensureGoogleSignInInitialized();
     } catch (e) {

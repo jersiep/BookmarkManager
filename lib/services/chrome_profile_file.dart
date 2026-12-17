@@ -13,3 +13,17 @@ class ChromeProfileFile {
   final String path;
   final String? email;
 }
+
+class ChromeProfileDiscoveryResult {
+  const ChromeProfileDiscoveryResult({
+    required this.profiles,
+    this.accessDenied = false,
+    this.blockedPaths = const <String>[],
+    this.diagnosticMessage,
+  });
+
+  final List<ChromeProfileFile> profiles;
+  final bool accessDenied;
+  final List<String> blockedPaths;
+  final String? diagnosticMessage;
+}

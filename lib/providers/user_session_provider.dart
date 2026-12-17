@@ -190,9 +190,11 @@ class UserSessionProvider extends ChangeNotifier {
           currentUser == null ||
           currentUser.youtubeEnabled != fresh.user.youtubeEnabled ||
           currentUser.chromeEnabled != fresh.user.chromeEnabled ||
+          currentUser.chromeAccessDenied != fresh.user.chromeAccessDenied ||
           currentUser.youtubeChannelTitle != fresh.user.youtubeChannelTitle ||
           currentUser.chromeProfilePath != fresh.user.chromeProfilePath ||
           currentUser.chromeProfileLabel != fresh.user.chromeProfileLabel ||
+          currentUser.chromeDiagnostic != fresh.user.chromeDiagnostic ||
           currentUser.youtubeDiagnostic != fresh.user.youtubeDiagnostic;
 
       _user = fresh.user;
@@ -422,6 +424,8 @@ class UserSessionProvider extends ChangeNotifier {
     dismissBackgroundSyncBanner();
     final updated = current.copyWith(
       chromeEnabled: true,
+      chromeAccessDenied: false,
+      clearChromeDiagnostic: true,
       chromeProfilePath: profilePath ?? current.chromeProfilePath,
       chromeProfileLabel: profileLabel ?? current.chromeProfileLabel,
       lastCheckedAt: DateTime.now().toUtc(),

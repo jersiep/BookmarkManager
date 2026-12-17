@@ -2,7 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../generated/l10n.dart';
 import '../models/bookmark_section.dart';
+import '../services/macos_access_service.dart';
 import '../theme/app_theme.dart';
+import 'macos_chrome_access_card.dart';
 import 'section_brand_icon.dart';
 
 class DisabledSectionView extends StatelessWidget {
@@ -13,6 +15,9 @@ class DisabledSectionView extends StatelessWidget {
     required this.onRecheck,
     this.onSwitchAccount,
     this.onImportChrome,
+    this.onChooseChromeFolder,
+    this.showMacOSChromeAccess = false,
+    this.macOSAccessService = const MacOSAccessService(),
     this.diagnosticMessage,
   });
 
@@ -21,6 +26,9 @@ class DisabledSectionView extends StatelessWidget {
   final VoidCallback onRecheck;
   final VoidCallback? onSwitchAccount;
   final VoidCallback? onImportChrome;
+  final VoidCallback? onChooseChromeFolder;
+  final bool showMacOSChromeAccess;
+  final MacOSAccessService macOSAccessService;
   final String? diagnosticMessage;
 
   @override
@@ -43,8 +51,9 @@ class DisabledSectionView extends StatelessWidget {
                 children: <Widget>[
                   CircleAvatar(
                     radius: 30,
-                    backgroundColor: AppTheme.accentFor(section)
-                        .withValues(alpha: 0.14),
+                    backgroundColor: AppTheme.accentFor(
+                      section,
+                    ).withValues(alpha: 0.14),
                     child: SectionBrandIcon(
                       section: section,
                       size: 32,
@@ -77,6 +86,14 @@ class DisabledSectionView extends StatelessWidget {
                         color: colorScheme.onSurfaceVariant,
                       ),
                       textAlign: TextAlign.center,
+                    ),
+                  ],
+                  if (!isYouTube && showMacOSChromeAccess) ...<Widget>[
+                    const SizedBox(height: 12),
+                    MacOSChromeAccessCard(
+                      accessService: macOSAccessService,
+                      onChooseFolder: onChooseChromeFolder,
+                      busy: isChecking,
                     ),
                   ],
                   if (diagnosticMessage != null &&

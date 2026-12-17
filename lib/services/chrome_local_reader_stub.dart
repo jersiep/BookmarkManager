@@ -3,8 +3,22 @@ import 'chrome_profile_file.dart';
 class ChromeLocalReader {
   const ChromeLocalReader();
 
+  bool isPermissionError(Object error) => false;
+
+  String? defaultChromeUserDataDirectory() => null;
+
+  Future<ChromeProfileDiscoveryResult>
+  discoverLocalChromeProfilesDetailed() async =>
+      const ChromeProfileDiscoveryResult(profiles: <ChromeProfileFile>[]);
+
   Future<List<ChromeProfileFile>> discoverLocalChromeProfiles() async =>
       const <ChromeProfileFile>[];
+
+  Future<ChromeProfileDiscoveryResult> discoverProfilesInPath(
+    String selectedPath, {
+    String browserName = 'Chrome',
+  }) async =>
+      const ChromeProfileDiscoveryResult(profiles: <ChromeProfileFile>[]);
 
   Future<ChromeProfileFile?> findProfileForEmail(String email) async => null;
 

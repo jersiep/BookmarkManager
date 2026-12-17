@@ -12,6 +12,7 @@ import '../models/bookmark_section.dart';
 import '../providers/bookmark_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/user_session_provider.dart';
+import '../services/macos_access_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/bookmark_editor_dialog.dart';
 import '../widgets/bookmark_list_pane.dart';
@@ -443,9 +444,21 @@ class _SectionScreenState extends State<SectionScreen> {
               onImportChrome: section == BookmarkSection.chrome
                   ? () => ImportDialog.show(context, section: section)
                   : null,
+              onChooseChromeFolder: section == BookmarkSection.chrome
+                  ? () => ImportDialog.show(
+                      context,
+                      section: section,
+                      autoPickFolder: true,
+                    )
+                  : null,
+              showMacOSChromeAccess:
+                  section == BookmarkSection.chrome &&
+                  user?.isDemo != true &&
+                  MacOSAccessService.isMacOS &&
+                  (user?.chromeAccessDenied ?? false),
               diagnosticMessage: section == BookmarkSection.youtube
                   ? user?.youtubeDiagnostic
-                  : null,
+                  : user?.chromeDiagnostic,
             )
           : Column(
               children: <Widget>[

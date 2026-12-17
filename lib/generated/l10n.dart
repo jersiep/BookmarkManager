@@ -234,6 +234,96 @@ class S {
     );
   }
 
+  /// `macOS ограничивает доступ к данным профиля Chrome. Разрешите доступ только к папке Chrome в разделе «Файлы и папки», либо выдайте приложению «Полный доступ к диску» (добавьте приложение через «+» или перетащите из Finder и перезапустите его). Также можно выбрать папку или файл профиля вручную.`
+  String get chromeMacPermissionHint {
+    return Intl.message(
+      'macOS ограничивает доступ к данным профиля Chrome. Разрешите доступ только к папке Chrome в разделе «Файлы и папки», либо выдайте приложению «Полный доступ к диску» (добавьте приложение через «+» или перетащите из Finder и перезапустите его). Также можно выбрать папку или файл профиля вручную.',
+      name: 'chromeMacPermissionHint',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Открыть системные настройки`
+  String get openSystemSettings {
+    return Intl.message(
+      'Открыть системные настройки',
+      name: 'openSystemSettings',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Файлы и папки (Chrome)`
+  String get openMacFilesAndFoldersSettings {
+    return Intl.message(
+      'Файлы и папки (Chrome)',
+      name: 'openMacFilesAndFoldersSettings',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Полный доступ к диску`
+  String get openMacFullDiskAccessSettings {
+    return Intl.message(
+      'Полный доступ к диску',
+      name: 'openMacFullDiskAccessSettings',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Показать приложение в Finder`
+  String get revealAppInFinder {
+    return Intl.message(
+      'Показать приложение в Finder',
+      name: 'revealAppInFinder',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Выбрать папку / файл Chrome`
+  String get chooseChromeFolderAction {
+    return Intl.message(
+      'Выбрать папку / файл Chrome',
+      name: 'chooseChromeFolderAction',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `macOS заблокировала чтение папки профилей Chrome.`
+  String get chromeAccessDeniedShort {
+    return Intl.message(
+      'macOS заблокировала чтение папки профилей Chrome.',
+      name: 'chromeAccessDeniedShort',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Повторить поиск`
+  String get rescanProfilesAction {
+    return Intl.message(
+      'Повторить поиск',
+      name: 'rescanProfilesAction',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `В выбранной папке не найден файл закладок Chrome (Bookmarks).`
+  String get noProfilesInSelectedFolder {
+    return Intl.message(
+      'В выбранной папке не найден файл закладок Chrome (Bookmarks).',
+      name: 'noProfilesInSelectedFolder',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Проверить аккаунт`
   String get recheckAccount {
     return Intl.message(

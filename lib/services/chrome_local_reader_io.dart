@@ -13,15 +13,70 @@ class ChromeLocalReader {
 
   final ChromeBookmarkParser _parser;
 
-  Future<List<ChromeProfileFile>> discoverLocalChromeProfiles() async {
+  bool isPermissionError(Object error) {
+    if (error is PathAccessException) return true;
+    if (error is! FileSystemException) return false;
+    final code = error.osError?.errorCode;
+    if (code == 1 || code == 13) return true;
+    final msg = error.message.toLowerCase();
+    final osMsg = (error.osError?.message ?? '').toLowerCase();
+    return msg.contains('operation not permitted') ||
+        msg.contains('permission denied') ||
+        osMsg.contains('operation not permitted') ||
+        osMsg.contains('permission denied');
+  }
+
+  String? defaultChromeUserDataDirectory() {
+    final candidates = _candidateBrowserUserDataDirs();
+    for (final entry in candidates) {
+      try {
+        if (Directory(entry.path).existsSync()) {
+          return entry.path;
+        }
+      } catch (_) {
+        // Ignore stat failures while probing fallback picker directory.
+      }
+    }
+    if (candidates.isNotEmpty) {
+      final parent = Directory(p.dirname(candidates.first.path));
+      try {
+        if (parent.existsSync()) return parent.path;
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  Future<ChromeProfileDiscoveryResult>
+  discoverLocalChromeProfilesDetailed() async {
     final userDataDirs = _candidateBrowserUserDataDirs();
     final found = <ChromeProfileFile>[];
+    final blockedPaths = <String>[];
+    var accessDenied = false;
+    String? diagnostic;
 
     for (final entry in userDataDirs) {
       final rootDir = Directory(entry.path);
-      if (!await rootDir.exists()) continue;
+      bool exists;
+      try {
+        exists = await rootDir.exists();
+      } catch (e) {
+        if (isPermissionError(e)) {
+          accessDenied = true;
+          blockedPaths.add(entry.path);
+          diagnostic ??= e.toString();
+        } else {
+          appLogger.w('Failed checking ${entry.path}: $e');
+        }
+        continue;
+      }
+      if (!exists) continue;
 
-      final emailMap = await _readEmailMap(rootDir);
+      final emailResult = await _readEmailMapDetailed(rootDir);
+      if (emailResult.accessDenied) {
+        accessDenied = true;
+        blockedPaths.add(entry.path);
+        diagnostic ??= emailResult.errorMessage;
+      }
 
       try {
         await for (final entity in rootDir.list(followLinks: false)) {
@@ -34,29 +89,161 @@ class ChromeLocalReader {
           if (!isProfileDir) continue;
 
           final bookmarksFile = File(p.join(entity.path, 'Bookmarks'));
-          if (!await bookmarksFile.exists()) continue;
-
-          final email = emailMap[dirName];
-          final label = email != null && email.isNotEmpty
-              ? '${entry.browserName} — $dirName ($email)'
-              : '${entry.browserName} — $dirName';
+          try {
+            if (!await bookmarksFile.exists()) continue;
+          } catch (e) {
+            if (isPermissionError(e)) {
+              accessDenied = true;
+              blockedPaths.add(bookmarksFile.path);
+              diagnostic ??= e.toString();
+            }
+            continue;
+          }
 
           found.add(
-            ChromeProfileFile(
+            _buildProfileEntry(
               browserName: entry.browserName,
-              profileDirName: dirName,
-              label: label,
-              path: bookmarksFile.path,
-              email: email,
+              dirName: dirName,
+              bookmarksPath: bookmarksFile.path,
+              email: emailResult.emails[dirName],
             ),
           );
         }
       } catch (e) {
+        if (isPermissionError(e)) {
+          accessDenied = true;
+          blockedPaths.add(entry.path);
+          diagnostic ??= e.toString();
+        }
         appLogger.w('Failed scanning ${entry.path}: $e');
       }
     }
 
-    return found;
+    return ChromeProfileDiscoveryResult(
+      profiles: found,
+      accessDenied: accessDenied,
+      blockedPaths: blockedPaths,
+      diagnosticMessage: diagnostic,
+    );
+  }
+
+  Future<List<ChromeProfileFile>> discoverLocalChromeProfiles() async {
+    final result = await discoverLocalChromeProfilesDetailed();
+    return result.profiles;
+  }
+
+  Future<ChromeProfileDiscoveryResult> discoverProfilesInPath(
+    String selectedPath, {
+    String browserName = 'Chrome',
+  }) async {
+    final trimmed = selectedPath.trim();
+    if (trimmed.isEmpty) {
+      return const ChromeProfileDiscoveryResult(profiles: <ChromeProfileFile>[]);
+    }
+
+    final resolvedBrowser = _inferBrowserName(trimmed, fallback: browserName);
+
+    try {
+      final type = await FileSystemEntity.type(trimmed, followLinks: true);
+      if (type == FileSystemEntityType.file) {
+        await _verifyFileReadable(trimmed);
+        final parentDir = p.dirname(trimmed);
+        final profileDirName = p.basename(parentDir);
+        final userDataDir = Directory(p.dirname(parentDir));
+        final emailResult = await _readEmailMapDetailed(userDataDir);
+        return ChromeProfileDiscoveryResult(
+          profiles: <ChromeProfileFile>[
+            _buildProfileEntry(
+              browserName: resolvedBrowser,
+              dirName: profileDirName.isNotEmpty
+                  ? profileDirName
+                  : p.basename(trimmed),
+              bookmarksPath: trimmed,
+              email: emailResult.emails[profileDirName],
+            ),
+          ],
+        );
+      }
+
+      if (type != FileSystemEntityType.directory) {
+        return const ChromeProfileDiscoveryResult(
+          profiles: <ChromeProfileFile>[],
+        );
+      }
+
+      final selectedDir = Directory(trimmed);
+      final directBookmarks = File(p.join(trimmed, 'Bookmarks'));
+      if (await directBookmarks.exists()) {
+        await _verifyFileReadable(directBookmarks.path);
+        final profileDirName = p.basename(trimmed);
+        final parentUserDataDir = Directory(p.dirname(trimmed));
+        final emailResult = await _readEmailMapDetailed(parentUserDataDir);
+        return ChromeProfileDiscoveryResult(
+          profiles: <ChromeProfileFile>[
+            _buildProfileEntry(
+              browserName: resolvedBrowser,
+              dirName: profileDirName,
+              bookmarksPath: directBookmarks.path,
+              email: emailResult.emails[profileDirName],
+            ),
+          ],
+        );
+      }
+
+      final emailResult = await _readEmailMapDetailed(selectedDir);
+      final found = <ChromeProfileFile>[];
+      final blockedPaths = <String>[];
+      var accessDenied = emailResult.accessDenied;
+      String? diagnostic = emailResult.errorMessage;
+      if (accessDenied) {
+        blockedPaths.add(trimmed);
+      }
+
+      await for (final entity in selectedDir.list(followLinks: false)) {
+        if (entity is! Directory) continue;
+        final dirName = p.basename(entity.path);
+        final bookmarksFile = File(p.join(entity.path, 'Bookmarks'));
+        try {
+          if (!await bookmarksFile.exists()) continue;
+          await _verifyFileReadable(bookmarksFile.path);
+          found.add(
+            _buildProfileEntry(
+              browserName: resolvedBrowser,
+              dirName: dirName,
+              bookmarksPath: bookmarksFile.path,
+              email: emailResult.emails[dirName],
+            ),
+          );
+        } catch (e) {
+          if (isPermissionError(e)) {
+            accessDenied = true;
+            blockedPaths.add(bookmarksFile.path);
+            diagnostic ??= e.toString();
+          }
+        }
+      }
+
+      return ChromeProfileDiscoveryResult(
+        profiles: found,
+        accessDenied: accessDenied,
+        blockedPaths: blockedPaths,
+        diagnosticMessage: diagnostic,
+      );
+    } catch (e) {
+      if (isPermissionError(e)) {
+        return ChromeProfileDiscoveryResult(
+          profiles: const <ChromeProfileFile>[],
+          accessDenied: true,
+          blockedPaths: <String>[trimmed],
+          diagnosticMessage: e.toString(),
+        );
+      }
+      appLogger.w('Failed scanning selected path $trimmed: $e');
+      return ChromeProfileDiscoveryResult(
+        profiles: const <ChromeProfileFile>[],
+        diagnosticMessage: e.toString(),
+      );
+    }
   }
 
   Future<ChromeProfileFile?> findProfileForEmail(String email) async {
@@ -98,14 +285,74 @@ class ChromeLocalReader {
     await tempFile.rename(target.path);
   }
 
-  Future<Map<String, String>> _readEmailMap(Directory userDataDir) async {
+  Future<void> _verifyFileReadable(String path) async {
+    final raf = await File(path).open(mode: FileMode.read);
+    await raf.close();
+  }
+
+  ChromeProfileFile _buildProfileEntry({
+    required String browserName,
+    required String dirName,
+    required String bookmarksPath,
+    String? email,
+  }) {
+    final label = email != null && email.isNotEmpty
+        ? '$browserName — $dirName ($email)'
+        : '$browserName — $dirName';
+    return ChromeProfileFile(
+      browserName: browserName,
+      profileDirName: dirName,
+      label: label,
+      path: bookmarksPath,
+      email: email,
+    );
+  }
+
+  String _inferBrowserName(String path, {required String fallback}) {
+    final lower = path.toLowerCase();
+    if (lower.contains('chromium')) return 'Chromium';
+    if (lower.contains('microsoft edge') || lower.contains('microsoft-edge')) {
+      return 'Microsoft Edge';
+    }
+    if (lower.contains('brave')) return 'Brave';
+    if (lower.contains('google/chrome') ||
+        lower.contains('google\\chrome') ||
+        lower.contains('google-chrome')) {
+      return 'Google Chrome';
+    }
+    return fallback;
+  }
+
+  Future<({Map<String, String> emails, bool accessDenied, String? errorMessage})>
+  _readEmailMapDetailed(Directory userDataDir) async {
     final localStateFile = File(p.join(userDataDir.path, 'Local State'));
-    if (!await localStateFile.exists()) return const <String, String>{};
     try {
+      if (!await localStateFile.exists()) {
+        return (
+          emails: const <String, String>{},
+          accessDenied: false,
+          errorMessage: null,
+        );
+      }
       final text = await localStateFile.readAsString();
-      return _parser.extractProfileEmailsFromLocalState(text);
-    } catch (_) {
-      return const <String, String>{};
+      return (
+        emails: _parser.extractProfileEmailsFromLocalState(text),
+        accessDenied: false,
+        errorMessage: null,
+      );
+    } catch (e) {
+      if (isPermissionError(e)) {
+        return (
+          emails: const <String, String>{},
+          accessDenied: true,
+          errorMessage: e.toString(),
+        );
+      }
+      return (
+        emails: const <String, String>{},
+        accessDenied: false,
+        errorMessage: null,
+      );
     }
   }
 

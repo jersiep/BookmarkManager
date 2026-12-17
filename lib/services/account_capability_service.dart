@@ -69,10 +69,12 @@ typedef _YouTubeLoadResult = ({
 
 typedef _ChromeLoadResult = ({
   bool enabled,
+  bool accessDenied,
   Object? error,
   String? profilePath,
   String? profileLabel,
   String? originalJson,
+  String? diagnostic,
   List<BookmarkCollection> collections,
   List<BookmarkItem> items,
 });
@@ -133,8 +135,11 @@ class AccountCapabilityService {
     final updatedUser = user.copyWith(
       youtubeEnabled: ytResult.enabled,
       chromeEnabled: chromeResult.enabled,
+      chromeAccessDenied: chromeResult.accessDenied,
       chromeProfilePath: chromeResult.profilePath,
       chromeProfileLabel: chromeResult.profileLabel,
+      chromeDiagnostic: chromeResult.diagnostic,
+      clearChromeDiagnostic: chromeResult.diagnostic == null,
       youtubeChannelTitle: ytResult.channelTitle,
       youtubeDiagnostic: ytResult.diagnostic,
       clearYouTubeDiagnostic: ytResult.diagnostic == null,
@@ -216,9 +221,11 @@ class AccountCapabilityService {
   Future<_ChromeLoadResult> _loadChromeProfile(AuthUser user) async {
     Object? error;
     var chromeEnabled = false;
+    var accessDenied = false;
     String? chromeProfilePath = user.chromeProfilePath;
     String? chromeProfileLabel = user.chromeProfileLabel;
     String? originalChromeJson;
+    String? diagnostic;
     var collections = <BookmarkCollection>[];
     var items = <BookmarkItem>[];
 
@@ -233,33 +240,58 @@ class AccountCapabilityService {
           items = parsed.items;
         }
       } else {
-        final matchedProfile = await _chromeReader.findProfileForEmail(
-          user.email,
-        );
-        if (matchedProfile != null) {
-          final raw = await _chromeReader.readProfileFile(matchedProfile.path);
-          final parsed = await compute(_parseChromeJsonIsolate, raw);
-          if (parsed.items.isNotEmpty || parsed.collections.length > 1) {
-            chromeEnabled = true;
-            chromeProfilePath = matchedProfile.path;
-            chromeProfileLabel = matchedProfile.label;
-            originalChromeJson = raw;
-            collections = parsed.collections;
-            items = parsed.items;
+        final discovery = await _chromeReader
+            .discoverLocalChromeProfilesDetailed();
+        accessDenied = discovery.accessDenied;
+        diagnostic = discovery.diagnosticMessage;
+        final normalizedEmail = user.email.trim().toLowerCase();
+        if (normalizedEmail.isNotEmpty) {
+          for (final profile in discovery.profiles) {
+            if ((profile.email ?? '').trim().toLowerCase() != normalizedEmail) {
+              continue;
+            }
+            try {
+              final raw = await _chromeReader.readProfileFile(profile.path);
+              final parsed = await compute(_parseChromeJsonIsolate, raw);
+              if (parsed.items.isNotEmpty || parsed.collections.length > 1) {
+                chromeEnabled = true;
+                accessDenied = false;
+                diagnostic = null;
+                chromeProfilePath = profile.path;
+                chromeProfileLabel = profile.label;
+                originalChromeJson = raw;
+                collections = parsed.collections;
+                items = parsed.items;
+                break;
+              }
+            } catch (e) {
+              if (_chromeReader.isPermissionError(e)) {
+                accessDenied = true;
+                diagnostic ??= e.toString();
+              }
+              appLogger.w('Could not inspect Chrome profile ${profile.path}: $e');
+            }
           }
         }
       }
     } catch (e) {
-      error = e;
+      if (_chromeReader.isPermissionError(e)) {
+        accessDenied = true;
+        diagnostic = e.toString();
+      } else {
+        error = e;
+      }
       appLogger.w('Chrome profile capability check failed: $e');
     }
 
     return (
       error: error,
       enabled: chromeEnabled,
+      accessDenied: accessDenied,
       profilePath: chromeProfilePath,
       profileLabel: chromeProfileLabel,
       originalJson: originalChromeJson,
+      diagnostic: diagnostic,
       collections: collections,
       items: items,
     );

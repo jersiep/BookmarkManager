@@ -6,7 +6,9 @@ import '../models/bookmark_section.dart';
 import '../providers/bookmark_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/user_session_provider.dart';
+import '../services/macos_access_service.dart';
 import '../widgets/import_dialog.dart';
+import '../widgets/macos_chrome_access_card.dart';
 import '../widgets/section_brand_icon.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -173,6 +175,33 @@ class SettingsScreen extends StatelessWidget {
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   color: colorScheme.error,
                                 ),
+                              ),
+                            ],
+                            if (user.chromeDiagnostic != null &&
+                                user.chromeDiagnostic!.isNotEmpty) ...<Widget>[
+                              const SizedBox(height: 6),
+                              SelectableText(
+                                user.chromeDiagnostic!,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: colorScheme.error,
+                                ),
+                              ),
+                            ],
+                            if (!user.isDemo &&
+                                !user.chromeEnabled &&
+                                user.chromeAccessDenied &&
+                                MacOSAccessService.isMacOS) ...<Widget>[
+                              const SizedBox(height: 12),
+                              MacOSChromeAccessCard(
+                                compact: true,
+                                busy: syncing || session.isCheckingCapabilities,
+                                onChooseFolder: syncing
+                                    ? null
+                                    : () => ImportDialog.show(
+                                        context,
+                                        section: BookmarkSection.chrome,
+                                        autoPickFolder: true,
+                                      ),
                               ),
                             ],
                             const SizedBox(height: 14),

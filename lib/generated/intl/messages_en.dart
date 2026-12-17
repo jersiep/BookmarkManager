@@ -242,8 +242,17 @@ class MessageLookup extends MessageLookupByLibrary {
     "changesSavedSuccess": MessageLookupByLibrary.simpleMessage(
       "Changes saved and synced",
     ),
+    "chooseChromeFolderAction": MessageLookupByLibrary.simpleMessage(
+      "Choose Chrome folder / file",
+    ),
+    "chromeAccessDeniedShort": MessageLookupByLibrary.simpleMessage(
+      "macOS blocked access to Chrome profile folders.",
+    ),
     "chromeFileChanged": MessageLookupByLibrary.simpleMessage(
       "Chrome bookmarks have changed on disk. Reload the profile before saving.",
+    ),
+    "chromeMacPermissionHint": MessageLookupByLibrary.simpleMessage(
+      "macOS restricts access to Chrome profile data. Allow access only to Chrome\'s folder in Files & Folders, or grant Full Disk Access (add the app via \"+\" or drag it from Finder, then restart it). You can also pick the profile folder or file manually.",
     ),
     "clearSearch": MessageLookupByLibrary.simpleMessage("Clear search"),
     "clearSelection": MessageLookupByLibrary.simpleMessage("Clear selection"),
@@ -500,11 +509,23 @@ class MessageLookup extends MessageLookupByLibrary {
     "noLocalChromeProfiles": MessageLookupByLibrary.simpleMessage(
       "No local Chrome/Chromium/Edge/Brave profiles found on this device.",
     ),
+    "noProfilesInSelectedFolder": MessageLookupByLibrary.simpleMessage(
+      "No Chrome Bookmarks file was found in the selected folder.",
+    ),
     "notesLabel": MessageLookupByLibrary.simpleMessage("Notes"),
     "oauthConfigMissing": MessageLookupByLibrary.simpleMessage(
       "OAuth Client IDs are not configured in .env (see .env.example and README.md) or platform config.",
     ),
     "openAction": MessageLookupByLibrary.simpleMessage("Open"),
+    "openMacFilesAndFoldersSettings": MessageLookupByLibrary.simpleMessage(
+      "Files & Folders (Chrome)",
+    ),
+    "openMacFullDiskAccessSettings": MessageLookupByLibrary.simpleMessage(
+      "Full Disk Access",
+    ),
+    "openSystemSettings": MessageLookupByLibrary.simpleMessage(
+      "Open System Settings",
+    ),
     "parentFolderLabel": MessageLookupByLibrary.simpleMessage("Parent folder"),
     "pasteUrlsLabel": MessageLookupByLibrary.simpleMessage(
       "Paste YouTube URLs (one per line or \"Title | URL\")",
@@ -542,6 +563,12 @@ class MessageLookup extends MessageLookupByLibrary {
       "Reload from source",
     ),
     "reorderHandleTooltip": MessageLookupByLibrary.simpleMessage("Reorder"),
+    "rescanProfilesAction": MessageLookupByLibrary.simpleMessage(
+      "Rescan profiles",
+    ),
+    "revealAppInFinder": MessageLookupByLibrary.simpleMessage(
+      "Reveal app in Finder",
+    ),
     "rootLevel": MessageLookupByLibrary.simpleMessage("Root level"),
     "save": MessageLookupByLibrary.simpleMessage("Save"),
     "saveAndSync": MessageLookupByLibrary.simpleMessage("Save & Sync"),

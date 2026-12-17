@@ -9,8 +9,10 @@ class AuthUser {
     this.isDemo = false,
     this.youtubeEnabled = false,
     this.chromeEnabled = false,
+    this.chromeAccessDenied = false,
     this.chromeProfilePath,
     this.chromeProfileLabel,
+    this.chromeDiagnostic,
     this.youtubeChannelTitle,
     this.youtubeDiagnostic,
     this.lastCheckedAt,
@@ -23,8 +25,10 @@ class AuthUser {
   final bool isDemo;
   final bool youtubeEnabled;
   final bool chromeEnabled;
+  final bool chromeAccessDenied;
   final String? chromeProfilePath;
   final String? chromeProfileLabel;
+  final String? chromeDiagnostic;
   final String? youtubeChannelTitle;
   final String? youtubeDiagnostic;
   final DateTime? lastCheckedAt;
@@ -49,10 +53,13 @@ class AuthUser {
     bool? isDemo,
     bool? youtubeEnabled,
     bool? chromeEnabled,
+    bool? chromeAccessDenied,
     String? chromeProfilePath,
     bool clearChromeProfilePath = false,
     String? chromeProfileLabel,
     bool clearChromeProfileLabel = false,
+    String? chromeDiagnostic,
+    bool clearChromeDiagnostic = false,
     String? youtubeChannelTitle,
     bool clearYouTubeChannelTitle = false,
     String? youtubeDiagnostic,
@@ -67,12 +74,16 @@ class AuthUser {
       isDemo: isDemo ?? this.isDemo,
       youtubeEnabled: youtubeEnabled ?? this.youtubeEnabled,
       chromeEnabled: chromeEnabled ?? this.chromeEnabled,
+      chromeAccessDenied: chromeAccessDenied ?? this.chromeAccessDenied,
       chromeProfilePath: clearChromeProfilePath
           ? null
           : (chromeProfilePath ?? this.chromeProfilePath),
       chromeProfileLabel: clearChromeProfileLabel
           ? null
           : (chromeProfileLabel ?? this.chromeProfileLabel),
+      chromeDiagnostic: clearChromeDiagnostic
+          ? null
+          : (chromeDiagnostic ?? this.chromeDiagnostic),
       youtubeChannelTitle: clearYouTubeChannelTitle
           ? null
           : (youtubeChannelTitle ?? this.youtubeChannelTitle),
@@ -92,8 +103,10 @@ class AuthUser {
       'isDemo': isDemo,
       'youtubeEnabled': youtubeEnabled,
       'chromeEnabled': chromeEnabled,
+      'chromeAccessDenied': chromeAccessDenied,
       'chromeProfilePath': chromeProfilePath,
       'chromeProfileLabel': chromeProfileLabel,
+      'chromeDiagnostic': chromeDiagnostic,
       'youtubeChannelTitle': youtubeChannelTitle,
       'youtubeDiagnostic': youtubeDiagnostic,
       'lastCheckedAt': lastCheckedAt?.toUtc().toIso8601String(),
@@ -110,8 +123,10 @@ class AuthUser {
       isDemo: (map['isDemo'] as bool?) ?? false,
       youtubeEnabled: (map['youtubeEnabled'] as bool?) ?? false,
       chromeEnabled: (map['chromeEnabled'] as bool?) ?? false,
+      chromeAccessDenied: (map['chromeAccessDenied'] as bool?) ?? false,
       chromeProfilePath: map['chromeProfilePath'] as String?,
       chromeProfileLabel: map['chromeProfileLabel'] as String?,
+      chromeDiagnostic: map['chromeDiagnostic'] as String?,
       youtubeChannelTitle: map['youtubeChannelTitle'] as String?,
       youtubeDiagnostic: map['youtubeDiagnostic'] as String?,
       lastCheckedAt: lastCheckedRaw != null
@@ -131,8 +146,10 @@ class AuthUser {
             other.isDemo == isDemo &&
             other.youtubeEnabled == youtubeEnabled &&
             other.chromeEnabled == chromeEnabled &&
+            other.chromeAccessDenied == chromeAccessDenied &&
             other.chromeProfilePath == chromeProfilePath &&
             other.chromeProfileLabel == chromeProfileLabel &&
+            other.chromeDiagnostic == chromeDiagnostic &&
             other.youtubeChannelTitle == youtubeChannelTitle &&
             other.youtubeDiagnostic == youtubeDiagnostic &&
             other.lastCheckedAt == lastCheckedAt);
@@ -147,8 +164,10 @@ class AuthUser {
     isDemo,
     youtubeEnabled,
     chromeEnabled,
+    chromeAccessDenied,
     chromeProfilePath,
     chromeProfileLabel,
+    chromeDiagnostic,
     youtubeChannelTitle,
     youtubeDiagnostic,
     lastCheckedAt,
