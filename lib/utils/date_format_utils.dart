@@ -3,6 +3,10 @@ import 'package:intl/intl.dart';
 abstract final class DateFormatUtils {
   // Chrome stores bookmarks timestamps as microseconds since 1601-01-01 UTC.
   static final DateTime _chromeEpochUtc = DateTime.utc(1601, 1, 1);
+  static final Map<String, DateFormat> _shortDateFormats =
+      <String, DateFormat>{};
+  static final Map<String, DateFormat> _dateTimeFormats =
+      <String, DateFormat>{};
 
   static DateTime? fromChromeWebKitTimestamp(String? raw) {
     if (raw == null || raw.trim().isEmpty) return null;
@@ -17,11 +21,19 @@ abstract final class DateFormatUtils {
   }
 
   static String formatShortDate(DateTime dateTime, String locale) {
-    return DateFormat.yMMMd(locale).format(dateTime.toLocal());
+    final fmt = _shortDateFormats.putIfAbsent(
+      locale,
+      () => DateFormat.yMMMd(locale),
+    );
+    return fmt.format(dateTime.toLocal());
   }
 
   static String formatDateTime(DateTime dateTime, String locale) {
-    return DateFormat.yMMMd(locale).add_Hm().format(dateTime.toLocal());
+    final fmt = _dateTimeFormats.putIfAbsent(
+      locale,
+      () => DateFormat.yMMMd(locale).add_Hm(),
+    );
+    return fmt.format(dateTime.toLocal());
   }
 
   static String formatDuration(int? seconds) {

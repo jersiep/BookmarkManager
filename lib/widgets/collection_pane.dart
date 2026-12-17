@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -5,6 +7,7 @@ import '../generated/l10n.dart';
 import '../models/bookmark_collection.dart';
 import '../models/bookmark_drag_payload.dart';
 import '../models/bookmark_section.dart';
+import '../models/collection_sort.dart';
 import '../providers/bookmark_provider.dart';
 import 'collection_tile.dart';
 
@@ -19,6 +22,48 @@ class CollectionPane extends StatefulWidget {
     this.onCollectionSelected,
   });
 
+  static double computeMinHeaderWidth(
+    BuildContext context, {
+    required BookmarkSection section,
+    required bool hasExpandable,
+    required bool hasImport,
+  }) {
+    final l10n = S.of(context);
+    final theme = Theme.of(context);
+    final textScaler = MediaQuery.textScalerOf(context);
+    final titleText = section == BookmarkSection.youtube
+        ? l10n.playlists
+        : l10n.folders;
+
+    final titlePainter = TextPainter(
+      text: TextSpan(
+        text: titleText,
+        style: theme.textTheme.titleMedium?.copyWith(
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      maxLines: 1,
+      textDirection: Directionality.of(context),
+      textScaler: textScaler,
+    )..layout();
+
+    final addPainter = TextPainter(
+      text: TextSpan(
+        text: l10n.addCollection,
+        style: theme.textTheme.labelLarge,
+      ),
+      maxLines: 1,
+      textDirection: Directionality.of(context),
+      textScaler: textScaler,
+    )..layout();
+
+    final addButtonWidth = addPainter.width + 46.0;
+    final iconsWidth = (hasExpandable ? 34.0 : 0.0) + (hasImport ? 34.0 : 0.0);
+    final total =
+        14.0 + titlePainter.width + 12.0 + iconsWidth + 4.0 + addButtonWidth + 10.0;
+    return math.max(256.0, total.ceilToDouble());
+  }
+
   final BookmarkSection section;
   final VoidCallback onCreateCollection;
   final ValueChanged<BookmarkCollection> onEditCollection;
@@ -32,61 +77,63 @@ class CollectionPane extends StatefulWidget {
 
 class _CollectionPaneState extends State<CollectionPane> {
   late final TextEditingController _searchController;
+  late final ScrollController _scrollController;
   String _searchQuery = '';
+  int _lastHandledFocusId = 0;
 
   @override
   void initState() {
     super.initState();
     _searchController = TextEditingController();
+    _scrollController = ScrollController();
   }
 
   @override
   void dispose() {
     _searchController.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
-  List<BookmarkCollection> _filterRegularCollections(
-    BookmarkProvider provider,
-    String query,
-  ) {
-    final allRegular = provider
-        .collectionsFor(widget.section)
-        .where((c) => !c.isPinnedSystemCollection)
-        .toList();
-    final byId = <String, BookmarkCollection>{
-      for (final col in allRegular) col.id: col,
-    };
-
-    final matchedIds = <String>{};
-    for (final col in allRegular) {
-      final matches =
-          col.title.toLowerCase().contains(query) ||
-          col.description.toLowerCase().contains(query);
-      if (!matches) continue;
-      matchedIds.add(col.id);
-
-      // Include ancestor folders so nested Chrome results keep tree context.
-      var parentId = col.parentId;
-      final seen = <String>{col.id};
-      while (parentId != null) {
-        if (!seen.add(parentId)) break;
-        matchedIds.add(parentId);
-        parentId = byId[parentId]?.parentId;
-      }
-    }
-
-    return allRegular.where((c) => matchedIds.contains(c.id)).toList();
-  }
+  String _collectionSortLabel(S l10n, CollectionSort sort) => switch (sort) {
+    CollectionSort.manual => l10n.collectionSortManual,
+    CollectionSort.titleAsc => l10n.collectionSortTitleAsc,
+    CollectionSort.titleDesc => l10n.collectionSortTitleDesc,
+    CollectionSort.latestItemDesc => l10n.collectionSortLatestItemDesc,
+    CollectionSort.latestItemAsc => l10n.collectionSortLatestItemAsc,
+    CollectionSort.latestPublishedDesc => l10n.collectionSortLatestPublishedDesc,
+    CollectionSort.itemCountDesc => l10n.collectionSortItemCountDesc,
+    CollectionSort.itemCountAsc => l10n.collectionSortItemCountAsc,
+    CollectionSort.createdDesc => l10n.collectionSortCreatedDesc,
+    CollectionSort.createdAsc => l10n.collectionSortCreatedAsc,
+  };
 
   @override
   Widget build(BuildContext context) {
     final l10n = S.of(context);
     final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     final provider = context.watch<BookmarkProvider>();
+    final focusReq = provider.pendingFocusRequest;
+    final hasPendingFocus =
+        focusReq != null &&
+        focusReq.section == widget.section &&
+        focusReq.id != _lastHandledFocusId;
 
-    final query = _searchQuery.trim().toLowerCase();
+    final query = hasPendingFocus ? '' : _searchQuery.trim().toLowerCase();
     final isFiltering = query.isNotEmpty;
+    final collectionSort = provider.collectionSortMode(widget.section);
+    final canReorder = provider.canReorderCollections(
+      widget.section,
+      isFiltering: isFiltering,
+    );
+    final itemExtent = CollectionTile.itemExtentFor(context);
+
+    final availableSorts = widget.section == BookmarkSection.youtube
+        ? CollectionSort.values
+        : CollectionSort.values
+              .where((s) => s != CollectionSort.latestPublishedDesc)
+              .toList(growable: false);
 
     final allPinned = provider.pinnedCollectionsFor(widget.section);
     final pinned = isFiltering
@@ -96,11 +143,11 @@ class _CollectionPaneState extends State<CollectionPane> {
                     col.title.toLowerCase().contains(query) ||
                     col.description.toLowerCase().contains(query),
               )
-              .toList()
+              .toList(growable: false)
         : allPinned;
 
     final collections = isFiltering
-        ? _filterRegularCollections(provider, query)
+        ? provider.filteredRegularCollectionsFor(widget.section, query)
         : provider.regularVisibleCollectionsFor(widget.section);
 
     final selectedId = provider.selectedCollectionId(widget.section);
@@ -119,25 +166,64 @@ class _CollectionPaneState extends State<CollectionPane> {
 
     final showAllItems =
         !isFiltering || l10n.allCollections.toLowerCase().contains(query);
+    final highlightedColId = provider.highlightedCollectionId;
 
-    Widget buildCollectionTile(BookmarkCollection collection, int index) {
+    if (hasPendingFocus) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (_searchQuery.isNotEmpty || _searchController.text.isNotEmpty) {
+          _searchController.clear();
+          setState(() => _searchQuery = '');
+        }
+        if (!_scrollController.hasClients) return;
+        _lastHandledFocusId = focusReq.id;
+        final targetId = focusReq.collectionId;
+        if (targetId == null) {
+          _scrollController.jumpTo(0);
+          return;
+        }
+        final targetIdx = collections.indexWhere((c) => c.id == targetId);
+        if (targetIdx >= 0) {
+          final pos = _scrollController.position;
+          final targetOffset =
+              (targetIdx * itemExtent - pos.viewportDimension * 0.35).clamp(
+                0.0,
+                pos.maxScrollExtent,
+              );
+          _scrollController.jumpTo(targetOffset);
+        } else {
+          _scrollController.jumpTo(0);
+        }
+      });
+    }
+
+    Widget buildCollectionTile(
+      BookmarkCollection collection,
+      int index, {
+      bool useKey = true,
+    }) {
       final hasChildren = provider.hasChildCollections(collection.id);
       final isCollapsed =
           !isFiltering && provider.isCollectionCollapsed(collection.id);
       final count = isCollapsed
           ? provider.subtreeItemCountForCollection(collection.id)
           : provider.itemCountForCollection(collection.id);
+      final latestDate = collectionSort == CollectionSort.latestPublishedDesc
+          ? provider.subtreeLatestPublishedForCollection(collection.id)
+          : (provider.subtreeLatestDateForCollection(collection.id) ??
+                provider.latestDateForCollection(collection.id));
 
       return CollectionTile(
-        key: ValueKey<String>(collection.id),
+        key: useKey ? ValueKey<String>(collection.id) : null,
         collection: collection,
         depth: provider.collectionDepth(collection),
         itemCount: count,
-        latestDate: provider.latestDateForCollection(collection.id),
+        latestDate: latestDate,
         isSelected: selectedId == collection.id,
+        isHighlighted: highlightedColId == collection.id,
         reorderIndex: index,
         showTreeIndent: hasExpandable,
-        canReorder: !isFiltering,
+        canReorder: canReorder,
         hasChildren: hasChildren,
         isCollapsed: isCollapsed,
         onToggleCollapse: (!isFiltering && hasChildren)
@@ -171,6 +257,7 @@ class _CollectionPaneState extends State<CollectionPane> {
           title: col.title,
           count: provider.itemCountForCollection(col.id),
           isSelected: selectedId == col.id,
+          isHighlighted: highlightedColId == col.id,
           isDropHover: candidates.isNotEmpty,
           onTap: () {
             provider.selectCollection(widget.section, col.id);
@@ -185,7 +272,7 @@ class _CollectionPaneState extends State<CollectionPane> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 12, 10),
+          padding: const EdgeInsets.fromLTRB(14, 14, 10, 10),
           child: Row(
             children: <Widget>[
               Expanded(
@@ -193,6 +280,9 @@ class _CollectionPaneState extends State<CollectionPane> {
                   widget.section == BookmarkSection.youtube
                       ? l10n.playlists
                       : l10n.folders,
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w600,
                   ),
@@ -203,6 +293,12 @@ class _CollectionPaneState extends State<CollectionPane> {
                   tooltip: allCollapsed
                       ? l10n.expandAllFolders
                       : l10n.collapseAllFolders,
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 34,
+                    height: 34,
+                  ),
                   icon: Icon(
                     allCollapsed ? Icons.unfold_more : Icons.unfold_less,
                     size: 20,
@@ -218,6 +314,12 @@ class _CollectionPaneState extends State<CollectionPane> {
               if (widget.onImport != null)
                 IconButton(
                   tooltip: l10n.importAction,
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 34,
+                    height: 34,
+                  ),
                   icon: const Icon(Icons.file_open_outlined, size: 20),
                   onPressed: widget.onImport,
                 ),
@@ -228,39 +330,177 @@ class _CollectionPaneState extends State<CollectionPane> {
                 label: Text(l10n.addCollection),
                 style: FilledButton.styleFrom(
                   visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
                 ),
               ),
             ],
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-          child: TextField(
-            controller: _searchController,
-            onChanged: (value) => setState(() => _searchQuery = value),
-            decoration: InputDecoration(
-              hintText: widget.section == BookmarkSection.youtube
-                  ? l10n.searchPlaylistsHint
-                  : l10n.searchFoldersHint,
-              isDense: true,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 14,
-                vertical: 10,
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: TextField(
+                  controller: _searchController,
+                  onChanged: (value) => setState(() => _searchQuery = value),
+                  decoration: InputDecoration(
+                    hintText: widget.section == BookmarkSection.youtube
+                        ? l10n.searchPlaylistsHint
+                        : l10n.searchFoldersHint,
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    prefixIcon: const Icon(Icons.search, size: 18),
+                    suffixIcon: _searchQuery.isNotEmpty
+                        ? IconButton(
+                            tooltip: l10n.clearSearch,
+                            icon: const Icon(Icons.close, size: 18),
+                            onPressed: () {
+                              _searchController.clear();
+                              setState(() => _searchQuery = '');
+                            },
+                          )
+                        : null,
+                  ),
+                ),
               ),
-              prefixIcon: const Icon(Icons.search, size: 18),
-              suffixIcon: _searchQuery.isNotEmpty
-                  ? IconButton(
-                      tooltip: l10n.clearSearch,
-                      icon: const Icon(Icons.close, size: 18),
-                      onPressed: () {
-                        _searchController.clear();
-                        setState(() => _searchQuery = '');
-                      },
-                    )
-                  : null,
-            ),
+              const SizedBox(width: 6),
+              Material(
+                color: collectionSort != CollectionSort.manual
+                    ? colorScheme.primaryContainer
+                    : colorScheme.surfaceContainerHighest.withValues(alpha: 0.7),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: PopupMenuButton<CollectionSort>(
+                  key: const ValueKey<String>('collection_sort_menu_button'),
+                  initialValue: collectionSort,
+                  position: PopupMenuPosition.under,
+                  tooltip:
+                      '${l10n.collectionSortTooltip}: ${_collectionSortLabel(l10n, collectionSort)}',
+                  onSelected: (next) {
+                    provider.setCollectionSortMode(widget.section, next);
+                    if (_scrollController.hasClients) {
+                      _scrollController.jumpTo(0);
+                    }
+                  },
+                  itemBuilder: (context) => availableSorts
+                      .map(
+                        (mode) => PopupMenuItem<CollectionSort>(
+                          value: mode,
+                          child: Row(
+                            children: <Widget>[
+                              Icon(
+                                mode == collectionSort ? Icons.check : null,
+                                size: 18,
+                              ),
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: Text(
+                                  _collectionSortLabel(l10n, mode),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                      .toList(growable: false),
+                  child: SizedBox(
+                    width: 38,
+                    height: 38,
+                    child: Icon(
+                      Icons.sort_rounded,
+                      size: 20,
+                      color: collectionSort != CollectionSort.manual
+                          ? colorScheme.onPrimaryContainer
+                          : colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
+        if (collectionSort != CollectionSort.manual)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+            child: Material(
+              color: colorScheme.secondaryContainer.withValues(alpha: 0.55),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(10, 2, 4, 2),
+                child: Row(
+                  children: <Widget>[
+                    Icon(
+                      Icons.sort_rounded,
+                      size: 14,
+                      color: colorScheme.onSecondaryContainer,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        _collectionSortLabel(l10n, collectionSort),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: colorScheme.onSecondaryContainer,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      key: const ValueKey<String>(
+                        'collection_sort_lock_manual_button',
+                      ),
+                      tooltip: l10n.collectionSortLockManual,
+                      visualDensity: VisualDensity.compact,
+                      constraints: const BoxConstraints.tightFor(
+                        width: 28,
+                        height: 28,
+                      ),
+                      padding: EdgeInsets.zero,
+                      icon: const Icon(Icons.push_pin_outlined, size: 15),
+                      onPressed: () {
+                        provider.applyCurrentCollectionSortAsManualOrder(
+                          widget.section,
+                        );
+                      },
+                    ),
+                    IconButton(
+                      key: const ValueKey<String>(
+                        'collection_sort_reset_manual_button',
+                      ),
+                      tooltip: l10n.collectionSortResetManual,
+                      visualDensity: VisualDensity.compact,
+                      constraints: const BoxConstraints.tightFor(
+                        width: 28,
+                        height: 28,
+                      ),
+                      padding: EdgeInsets.zero,
+                      icon: const Icon(Icons.close, size: 15),
+                      onPressed: () {
+                        provider.setCollectionSortMode(
+                          widget.section,
+                          CollectionSort.manual,
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         for (final col in likedPinned) buildPinnedTile(col),
         for (final col in watchLaterPinned) buildPinnedTile(col),
         if (showVirtualWatchLater)
@@ -301,18 +541,74 @@ class _CollectionPaneState extends State<CollectionPane> {
     return LayoutBuilder(
       builder: (context, constraints) {
         if (constraints.maxHeight < 360) {
-          return CustomScrollView(
-            slivers: <Widget>[
-              SliverToBoxAdapter(child: topSection),
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(12, 2, 12, 12),
-                sliver: isFiltering
-                    ? SliverList.builder(
+          return Scrollbar(
+            controller: _scrollController,
+            interactive: true,
+            child: CustomScrollView(
+              controller: _scrollController,
+              slivers: <Widget>[
+                SliverToBoxAdapter(child: topSection),
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(12, 2, 12, 12),
+                  sliver: !canReorder
+                      ? SliverFixedExtentList.builder(
+                          itemExtent: itemExtent,
+                          addAutomaticKeepAlives: false,
+                          itemCount: collections.length,
+                          itemBuilder: (context, index) =>
+                              buildCollectionTile(collections[index], index),
+                        )
+                      : SliverReorderableList(
+                          itemCount: collections.length,
+                          onReorderItem: (oldIndex, newIndex) =>
+                              provider.reorderCollections(
+                                widget.section,
+                                oldIndex,
+                                newIndex,
+                              ),
+                          itemBuilder: (context, index) {
+                            final col = collections[index];
+                            return SizedBox(
+                              key: ValueKey<String>(col.id),
+                              height: itemExtent,
+                              child: buildCollectionTile(
+                                col,
+                                index,
+                                useKey: false,
+                              ),
+                            );
+                          },
+                        ),
+                ),
+              ],
+            ),
+          );
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            topSection,
+            Expanded(
+              child: Scrollbar(
+                controller: _scrollController,
+                thumbVisibility: collections.length > 20,
+                interactive: true,
+                child: !canReorder
+                    ? ListView.builder(
+                        controller: _scrollController,
+                        padding: const EdgeInsets.fromLTRB(12, 2, 12, 12),
+                        itemExtent: itemExtent,
+                        addAutomaticKeepAlives: false,
                         itemCount: collections.length,
                         itemBuilder: (context, index) =>
                             buildCollectionTile(collections[index], index),
                       )
-                    : SliverReorderableList(
+                    : ReorderableListView.builder(
+                        scrollController: _scrollController,
+                        padding: const EdgeInsets.fromLTRB(12, 2, 12, 12),
+                        buildDefaultDragHandles: false,
+                        itemExtent: itemExtent,
                         itemCount: collections.length,
                         onReorderItem: (oldIndex, newIndex) =>
                             provider.reorderCollections(
@@ -324,35 +620,6 @@ class _CollectionPaneState extends State<CollectionPane> {
                             buildCollectionTile(collections[index], index),
                       ),
               ),
-            ],
-          );
-        }
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            topSection,
-            Expanded(
-              child: isFiltering
-                  ? ListView.builder(
-                      padding: const EdgeInsets.fromLTRB(12, 2, 12, 12),
-                      itemCount: collections.length,
-                      itemBuilder: (context, index) =>
-                          buildCollectionTile(collections[index], index),
-                    )
-                  : ReorderableListView.builder(
-                      padding: const EdgeInsets.fromLTRB(12, 2, 12, 12),
-                      buildDefaultDragHandles: false,
-                      itemCount: collections.length,
-                      onReorderItem: (oldIndex, newIndex) =>
-                          provider.reorderCollections(
-                            widget.section,
-                            oldIndex,
-                            newIndex,
-                          ),
-                      itemBuilder: (context, index) =>
-                          buildCollectionTile(collections[index], index),
-                    ),
             ),
           ],
         );
@@ -368,6 +635,7 @@ class _TopLevelCollectionTile extends StatelessWidget {
     required this.count,
     this.badgeText,
     required this.isSelected,
+    this.isHighlighted = false,
     required this.onTap,
     this.isDropHover = false,
   });
@@ -377,6 +645,7 @@ class _TopLevelCollectionTile extends StatelessWidget {
   final int count;
   final String? badgeText;
   final bool isSelected;
+  final bool isHighlighted;
   final bool isDropHover;
   final VoidCallback onTap;
 
@@ -386,7 +655,11 @@ class _TopLevelCollectionTile extends StatelessWidget {
     final colorScheme = theme.colorScheme;
     final bgColor = isDropHover
         ? colorScheme.primaryContainer
-        : (isSelected ? colorScheme.secondaryContainer : Colors.transparent);
+        : (isHighlighted
+              ? colorScheme.primaryContainer.withValues(alpha: 0.72)
+              : (isSelected
+                    ? colorScheme.secondaryContainer
+                    : Colors.transparent));
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
@@ -394,7 +667,7 @@ class _TopLevelCollectionTile extends StatelessWidget {
         color: bgColor,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
-          side: isDropHover
+          side: isDropHover || isHighlighted
               ? BorderSide(color: colorScheme.primary, width: 2)
               : BorderSide.none,
         ),

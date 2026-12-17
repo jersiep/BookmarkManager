@@ -23,7 +23,7 @@ class YouTubeSubscription {
 
   bool isInactiveBefore(DateTime cutoff) {
     final last = lastUploadAt;
-    if (last == null) return true;
+    if (last == null) return videoCount == 0;
     return last.isBefore(cutoff);
   }
 

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../generated/l10n.dart';
 import '../models/bookmark_section.dart';
 import '../theme/app_theme.dart';
+import 'section_brand_icon.dart';
 
 class DisabledSectionView extends StatelessWidget {
   const DisabledSectionView({
@@ -44,12 +45,10 @@ class DisabledSectionView extends StatelessWidget {
                     radius: 30,
                     backgroundColor: AppTheme.accentFor(section)
                         .withValues(alpha: 0.14),
-                    child: Icon(
-                      isYouTube
-                          ? Icons.play_circle_outline
-                          : Icons.bookmarks_outlined,
+                    child: SectionBrandIcon(
+                      section: section,
                       size: 32,
-                      color: AppTheme.accentFor(section),
+                      dimmed: true,
                     ),
                   ),
                   const SizedBox(height: 18),

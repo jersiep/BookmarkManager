@@ -127,8 +127,8 @@ class GoogleAuthService implements AuthService {
     );
     if (tokens == null) return null;
 
-    await _securityService.saveTokens(tokens);
     final user = await _fetchOpenIdUserInfo(tokens.accessToken);
+    await _securityService.saveTokens(tokens);
     await _securityService.saveUser(user);
     return AuthSignInResult(user: user, tokens: tokens);
   }

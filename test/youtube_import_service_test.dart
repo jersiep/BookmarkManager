@@ -35,6 +35,14 @@ void main() {
       expect(UrlUtils.extractYouTubeVideoId('rT2wP9nV4xY'), 'rT2wP9nV4xY');
     });
 
+    test('rejects lookalike domains and unrelated list parameters', () {
+      for (final host in ['notyoutube.com', 'youtube.com.example.org']) {
+        final url = 'https://$host/watch?v=1xipg02Wu8s&list=PL123';
+        expect(UrlUtils.extractYouTubeVideoId(url), isNull);
+        expect(UrlUtils.extractYouTubePlaylistId(url), isNull);
+      }
+    });
+
     test('extracts YouTube playlist IDs', () {
       expect(
         UrlUtils.extractYouTubePlaylistId(

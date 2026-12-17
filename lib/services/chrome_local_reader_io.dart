@@ -95,9 +95,6 @@ class ChromeLocalReader {
     }
     final tempFile = File('$path.tmp');
     await tempFile.writeAsString(updatedJson, flush: true);
-    if (await target.exists()) {
-      await target.delete();
-    }
     await tempFile.rename(target.path);
   }
 

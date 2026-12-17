@@ -215,6 +215,13 @@ class _InactiveSubscriptionsDialogState
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
+              if (!widget.isDemo) ...[
+                Text(
+                  l10n.inactiveSubsImmediate,
+                  style: theme.textTheme.bodySmall,
+                ),
+                const SizedBox(height: 12),
+              ],
               Text(
                 l10n.inactiveSubsMinPeriodLabel,
                 style: theme.textTheme.labelLarge,

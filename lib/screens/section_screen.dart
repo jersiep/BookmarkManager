@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -7,6 +10,7 @@ import '../models/bookmark_drag_payload.dart';
 import '../models/bookmark_item.dart';
 import '../models/bookmark_section.dart';
 import '../providers/bookmark_provider.dart';
+import '../providers/settings_provider.dart';
 import '../providers/user_session_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/bookmark_editor_dialog.dart';
@@ -18,6 +22,7 @@ import '../widgets/import_dialog.dart';
 import '../widgets/move_items_dialog.dart';
 import '../widgets/pending_changes_bar.dart';
 import '../widgets/quick_actions_pane.dart';
+import '../widgets/section_brand_icon.dart';
 
 class SectionScreen extends StatefulWidget {
   const SectionScreen({super.key, required this.section});
@@ -30,15 +35,16 @@ class SectionScreen extends StatefulWidget {
 
 class _SectionScreenState extends State<SectionScreen> {
   bool _showQuickActions = true;
+  double? _draggingCollectionPaneWidth;
 
   BookmarkSection get section => widget.section;
 
   Future<void> _recheckAccount(BuildContext context) async {
     final session = context.read<UserSessionProvider>();
     final bookmarks = context.read<BookmarkProvider>();
-    final result = await session.recheckCapabilities();
-    if (!context.mounted || result == null) return;
-    bookmarks.applyCapabilityResult(result);
+    await session.recheckCapabilities(
+      onFreshData: bookmarks.reconcileFreshSnapshot,
+    );
   }
 
   Future<void> _switchAccount(BuildContext context) async {
@@ -71,11 +77,10 @@ class _SectionScreenState extends State<SectionScreen> {
     BookmarkCollection collection,
   ) async {
     final provider = context.read<BookmarkProvider>();
-    final existing = provider.collectionsFor(section);
     final result = await CollectionEditorDialog.show(
       context,
       section: section,
-      availableParents: existing,
+      availableParents: provider.validParentsFor(collection),
       existing: collection,
     );
     if (!context.mounted || result == null) return;
@@ -239,25 +244,74 @@ class _SectionScreenState extends State<SectionScreen> {
 
     try {
       await provider.reloadFromSource(user: user, section: section);
-    } catch (_) {
-      // Error surfaced via provider.syncError / PendingChangesBar or SnackBar.
+      if (context.mounted) {
+        unawaited(
+          context.read<UserSessionProvider>().persistWorkspaceCache(
+            collections: provider.committedCollections,
+            items: provider.committedItems,
+          ),
+        );
+      }
+    } catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.syncFailedError(error.toString()))),
+      );
     }
   }
 
   Future<void> _saveAndSync(BuildContext context) async {
     final l10n = S.of(context);
     final provider = context.read<BookmarkProvider>();
-    final user = context.read<UserSessionProvider>().user;
+    final session = context.read<UserSessionProvider>();
+    final user = session.user;
     if (user == null) return;
 
+    final before = provider.committedItems;
     try {
+      final profile = section == BookmarkSection.chrome
+          ? provider.pendingChromeProfile
+          : null;
       await provider.saveAndSync(section, user: user);
+      if (session.user?.id != user.id) return;
+      if (profile != null && !user.isDemo) {
+        await session.enableChromeSection(
+          profilePath: profile.path,
+          profileLabel: profile.label,
+        );
+      }
       if (!context.mounted) return;
+      final savedToChromeProfile =
+          section == BookmarkSection.chrome &&
+          !user.isDemo &&
+          (profile != null || (user.chromeProfilePath?.isNotEmpty ?? false));
+      final message = savedToChromeProfile
+          ? l10n.changesSavedChromeRestartHint
+          : l10n.changesSavedSuccess;
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(l10n.changesSavedSuccess)));
+        ..showSnackBar(
+          SnackBar(
+            content: Text(message),
+            duration: savedToChromeProfile
+                ? const Duration(seconds: 7)
+                : const Duration(seconds: 4),
+            showCloseIcon: savedToChromeProfile,
+          ),
+        );
     } catch (_) {
-      // Sync error is displayed directly inside PendingChangesBar.
+      // PendingChangesBar displays the error for this section.
+    } finally {
+      // A failed YouTube save may still have committed part of the draft.
+      if (session.user?.id == user.id &&
+          !identical(before, provider.committedItems)) {
+        unawaited(
+          session.persistWorkspaceCache(
+            collections: provider.committedCollections,
+            items: provider.committedItems,
+          ),
+        );
+      }
     }
   }
 
@@ -335,13 +389,8 @@ class _SectionScreenState extends State<SectionScreen> {
         title: Row(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Icon(
-              section == BookmarkSection.youtube
-                  ? Icons.play_circle_filled
-                  : Icons.bookmarks,
-              color: AppTheme.accentFor(section),
-            ),
-            const SizedBox(width: 8),
+            SectionBrandIcon(section: section, size: 24),
+            const SizedBox(width: 10),
             Text(title),
             if (user?.isDemo == true) ...<Widget>[
               const SizedBox(width: 8),
@@ -382,7 +431,10 @@ class _SectionScreenState extends State<SectionScreen> {
       body: !isEnabled
           ? DisabledSectionView(
               section: section,
-              isChecking: session.isCheckingCapabilities || session.isSigningIn,
+              isChecking:
+                  provider.isSyncing ||
+                  session.isCheckingCapabilities ||
+                  session.isSigningIn,
               onRecheck: () => _recheckAccount(context),
               onSwitchAccount:
                   section == BookmarkSection.youtube && user?.isDemo != true
@@ -401,7 +453,7 @@ class _SectionScreenState extends State<SectionScreen> {
                   PendingChangesBar(
                     diff: provider.diffFor(section),
                     isSyncing: provider.isSyncing,
-                    syncError: provider.syncError,
+                    syncError: provider.syncErrorFor(section),
                     onSaveAndSync: () => _saveAndSync(context),
                     onCancel: () => _cancelChanges(context),
                   ),
@@ -446,61 +498,91 @@ class _SectionScreenState extends State<SectionScreen> {
                             ImportDialog.show(context, section: section),
                       );
 
-                      if (isThreePane && _showQuickActions) {
-                        return SafeArea(
-                          top: false,
-                          bottom: false,
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(
-                              AppTheme.paneOuterPadding,
-                              8,
-                              AppTheme.paneOuterPadding,
-                              AppTheme.paneOuterPadding,
-                            ),
-                            child: Row(
-                              children: <Widget>[
-                                SizedBox(
-                                  width: 268,
-                                  child: Material(
-                                    color: colorScheme.surfaceContainerLow,
-                                    shape: paneShape,
-                                    clipBehavior: Clip.antiAlias,
-                                    child: collectionPaneWidget,
-                                  ),
-                                ),
-                                const SizedBox(width: AppTheme.paneGap),
-                                Expanded(
-                                  child: Material(
-                                    color: colorScheme.surfaceContainerLow,
-                                    shape: paneShape,
-                                    clipBehavior: Clip.antiAlias,
-                                    child: listPane,
-                                  ),
-                                ),
-                                const SizedBox(width: AppTheme.paneGap),
-                                SizedBox(
-                                  width: 300,
-                                  child: Material(
-                                    color: colorScheme.surfaceContainerLow,
-                                    shape: paneShape,
-                                    clipBehavior: Clip.antiAlias,
-                                    child: QuickActionsPane(
-                                      section: section,
-                                      onClose: () => setState(
-                                        () => _showQuickActions = false,
-                                      ),
-                                      onActionApplied: (count) =>
-                                          _notifyActionApplied(context, count),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      }
+                      final savedWidth = context.select<SettingsProvider, double?>(
+                        (s) => s.collectionPaneWidth,
+                      );
 
                       if (isWide) {
+                        final rawMin = CollectionPane.computeMinHeaderWidth(
+                          context,
+                          section: section,
+                          hasExpandable: provider.hasAnyExpandableCollections(
+                            section,
+                          ),
+                          hasImport: true,
+                        );
+                        final availableWidth = math.max(
+                          1.0,
+                          constraints.maxWidth - AppTheme.paneOuterPadding * 2,
+                        );
+                        final showRight = isThreePane && _showQuickActions;
+                        final reservedRightWidth = showRight
+                            ? (300.0 + AppTheme.paneGap)
+                            : 0.0;
+                        final remainingAfterRight =
+                            availableWidth - reservedRightWidth - 14.0;
+                        final effectiveMin = math.min(
+                          rawMin,
+                          math.max(220.0, remainingAfterRight - 260.0),
+                        );
+                        final maxPaneWidth = math.max(
+                          effectiveMin,
+                          math.min(560.0, remainingAfterRight - 300.0),
+                        );
+                        final defaultWidth = math
+                            .max(
+                              effectiveMin,
+                              showRight ? 292.0 : availableWidth * 0.36,
+                            )
+                            .clamp(effectiveMin, maxPaneWidth);
+                        final paneWidth =
+                            (_draggingCollectionPaneWidth ??
+                                    savedWidth ??
+                                    defaultWidth)
+                                .clamp(effectiveMin, maxPaneWidth);
+
+                        final splitter = _PaneResizeHandle(
+                          key: const ValueKey<String>(
+                            'collection_pane_resize_handle',
+                          ),
+                          onDragStart: () {
+                            setState(() {
+                              _draggingCollectionPaneWidth = paneWidth;
+                            });
+                          },
+                          onDragDelta: (delta) {
+                            setState(() {
+                              final base =
+                                  _draggingCollectionPaneWidth ?? paneWidth;
+                              _draggingCollectionPaneWidth = (base + delta)
+                                  .clamp(effectiveMin, maxPaneWidth);
+                            });
+                          },
+                          onDragEnd: () {
+                            final committed = _draggingCollectionPaneWidth;
+                            setState(() {
+                              _draggingCollectionPaneWidth = null;
+                            });
+                            if (committed != null) {
+                              unawaited(
+                                context
+                                    .read<SettingsProvider>()
+                                    .setCollectionPaneWidth(committed),
+                              );
+                            }
+                          },
+                          onReset: () {
+                            setState(() {
+                              _draggingCollectionPaneWidth = null;
+                            });
+                            unawaited(
+                              context
+                                  .read<SettingsProvider>()
+                                  .setCollectionPaneWidth(null),
+                            );
+                          },
+                        );
+
                         return SafeArea(
                           top: false,
                           bottom: false,
@@ -513,8 +595,8 @@ class _SectionScreenState extends State<SectionScreen> {
                             ),
                             child: Row(
                               children: <Widget>[
-                                Expanded(
-                                  flex: 4,
+                                SizedBox(
+                                  width: paneWidth,
                                   child: Material(
                                     color: colorScheme.surfaceContainerLow,
                                     shape: paneShape,
@@ -522,9 +604,8 @@ class _SectionScreenState extends State<SectionScreen> {
                                     child: collectionPaneWidget,
                                   ),
                                 ),
-                                const SizedBox(width: AppTheme.paneGap),
+                                splitter,
                                 Expanded(
-                                  flex: 6,
                                   child: Material(
                                     color: colorScheme.surfaceContainerLow,
                                     shape: paneShape,
@@ -532,6 +613,28 @@ class _SectionScreenState extends State<SectionScreen> {
                                     child: listPane,
                                   ),
                                 ),
+                                if (showRight) ...<Widget>[
+                                  const SizedBox(width: AppTheme.paneGap),
+                                  SizedBox(
+                                    width: 300,
+                                    child: Material(
+                                      color: colorScheme.surfaceContainerLow,
+                                      shape: paneShape,
+                                      clipBehavior: Clip.antiAlias,
+                                      child: QuickActionsPane(
+                                        section: section,
+                                        onClose: () => setState(
+                                          () => _showQuickActions = false,
+                                        ),
+                                        onActionApplied: (count) =>
+                                            _notifyActionApplied(
+                                              context,
+                                              count,
+                                            ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ],
                             ),
                           ),
@@ -663,6 +766,75 @@ class _MobileCollectionChipsBar extends StatelessWidget {
             );
           }),
         ],
+      ),
+    );
+  }
+}
+
+class _PaneResizeHandle extends StatefulWidget {
+  const _PaneResizeHandle({
+    super.key,
+    required this.onDragStart,
+    required this.onDragDelta,
+    required this.onDragEnd,
+    required this.onReset,
+  });
+
+  final VoidCallback onDragStart;
+  final ValueChanged<double> onDragDelta;
+  final VoidCallback onDragEnd;
+  final VoidCallback onReset;
+
+  @override
+  State<_PaneResizeHandle> createState() => _PaneResizeHandleState();
+}
+
+class _PaneResizeHandleState extends State<_PaneResizeHandle> {
+  bool _hovered = false;
+  bool _dragging = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final active = _hovered || _dragging;
+
+    return MouseRegion(
+      cursor: SystemMouseCursors.resizeColumn,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onDoubleTap: widget.onReset,
+        onHorizontalDragStart: (_) {
+          setState(() => _dragging = true);
+          widget.onDragStart();
+        },
+        onHorizontalDragUpdate: (details) =>
+            widget.onDragDelta(details.delta.dx),
+        onHorizontalDragEnd: (_) {
+          setState(() => _dragging = false);
+          widget.onDragEnd();
+        },
+        onHorizontalDragCancel: () {
+          setState(() => _dragging = false);
+          widget.onDragEnd();
+        },
+        child: SizedBox(
+          width: 14,
+          child: Center(
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 120),
+              width: active ? 4 : 3,
+              height: active ? 52 : 36,
+              decoration: BoxDecoration(
+                color: active
+                    ? colorScheme.primary
+                    : colorScheme.outlineVariant.withValues(alpha: 0.6),
+                borderRadius: BorderRadius.circular(999),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

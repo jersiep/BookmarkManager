@@ -7,6 +7,11 @@ import '../models/bookmark_section.dart';
 import '../utils/date_format_utils.dart';
 
 class CollectionTile extends StatelessWidget {
+  static double itemExtentFor(BuildContext context) {
+    final scale = MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 1.5);
+    return (70.0 * scale).ceilToDouble();
+  }
+
   const CollectionTile({
     super.key,
     required this.collection,
@@ -14,6 +19,7 @@ class CollectionTile extends StatelessWidget {
     required this.itemCount,
     required this.latestDate,
     required this.isSelected,
+    this.isHighlighted = false,
     required this.reorderIndex,
     required this.onTap,
     required this.onEdit,
@@ -31,6 +37,7 @@ class CollectionTile extends StatelessWidget {
   final int itemCount;
   final DateTime? latestDate;
   final bool isSelected;
+  final bool isHighlighted;
   final int reorderIndex;
   final VoidCallback onTap;
   final VoidCallback onEdit;
@@ -66,9 +73,11 @@ class CollectionTile extends StatelessWidget {
         final isDropHover = candidateData.isNotEmpty;
         final bgColor = isDropHover
             ? colorScheme.primaryContainer
-            : (isSelected
-                  ? colorScheme.secondaryContainer
-                  : Colors.transparent);
+            : (isHighlighted
+                  ? colorScheme.primaryContainer.withValues(alpha: 0.72)
+                  : (isSelected
+                        ? colorScheme.secondaryContainer
+                        : Colors.transparent));
 
         return Padding(
           padding: EdgeInsets.only(
@@ -79,9 +88,13 @@ class CollectionTile extends StatelessWidget {
             color: bgColor,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(14),
-              side: isDropHover
+              side: isDropHover || isHighlighted
                   ? BorderSide(color: colorScheme.primary, width: 2)
-                  : BorderSide.none,
+                  : (isSelected
+                        ? BorderSide(
+                            color: colorScheme.primary.withValues(alpha: 0.3),
+                          )
+                        : BorderSide.none),
             ),
             child: ListTile(
               dense: true,
@@ -136,6 +149,8 @@ class CollectionTile extends StatelessWidget {
               subtitle: latestDate != null
                   ? Text(
                       DateFormatUtils.formatShortDate(latestDate!, locale),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: colorScheme.onSurfaceVariant,
                       ),

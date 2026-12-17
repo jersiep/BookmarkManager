@@ -620,6 +620,56 @@ class S {
     );
   }
 
+  /// `Файл закладок Chrome изменился. Перед сохранением заново загрузите профиль.`
+  String get chromeFileChanged {
+    return Intl.message(
+      'Файл закладок Chrome изменился. Перед сохранением заново загрузите профиль.',
+      name: 'chromeFileChanged',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Часть изменений уже сохранена в YouTube. Отмена затронет только оставшийся черновик.`
+  String get youtubePartialSync {
+    return Intl.message(
+      'Часть изменений уже сохранена в YouTube. Отмена затронет только оставшийся черновик.',
+      name: 'youtubePartialSync',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `YouTube не подтвердил запись. Обновите раздел из источника и проверьте результат перед дальнейшими изменениями. При обновлении несохранённые правки будут потеряны.`
+  String get youtubeWriteUnknown {
+    return Intl.message(
+      'YouTube не подтвердил запись. Обновите раздел из источника и проверьте результат перед дальнейшими изменениями. При обновлении несохранённые правки будут потеряны.',
+      name: 'youtubeWriteUnknown',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Нет идентификатора YouTube. Обновите раздел из источника перед повторной попыткой.`
+  String get youtubeMissingId {
+    return Intl.message(
+      'Нет идентификатора YouTube. Обновите раздел из источника перед повторной попыткой.',
+      name: 'youtubeMissingId',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Неверная ссылка на видео YouTube «{title}».`
+  String invalidYouTubeVideo(String title) {
+    return Intl.message(
+      'Неверная ссылка на видео YouTube «$title».',
+      name: 'invalidYouTubeVideo',
+      desc: '',
+      args: [title],
+    );
+  }
+
   /// `Сохранить и синхронизировать`
   String get saveAndSync {
     return Intl.message(
@@ -640,6 +690,16 @@ class S {
     return Intl.message(
       'Изменения сохранены и синхронизированы',
       name: 'changesSavedSuccess',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Изменения сохранены в файл профиля Chrome. Перезапустите Chrome, чтобы он подхватил обновления.`
+  String get changesSavedChromeRestartHint {
+    return Intl.message(
+      'Изменения сохранены в файл профиля Chrome. Перезапустите Chrome, чтобы он подхватил обновления.',
+      name: 'changesSavedChromeRestartHint',
       desc: '',
       args: [],
     );
@@ -1290,20 +1350,20 @@ class S {
     );
   }
 
-  /// `Найдено задач: {count}`
+  /// `Найдено объектов: {count}`
   String quickActionsIssuesFound(int count) {
     return Intl.message(
-      'Найдено задач: $count',
+      'Найдено объектов: $count',
       name: 'quickActionsIssuesFound',
       desc: '',
       args: [count],
     );
   }
 
-  /// `Все действия применяются к черновику — вы сможете сохранить или отменить их сверху.`
+  /// `Изменения закладок и плейлистов можно проверить и отменить до сохранения.`
   String get quickActionsStagedNote {
     return Intl.message(
-      'Все действия применяются к черновику — вы сможете сохранить или отменить их сверху.',
+      'Изменения закладок и плейлистов можно проверить и отменить до сохранения.',
       name: 'quickActionsStagedNote',
       desc: '',
       args: [],
@@ -1390,10 +1450,10 @@ class S {
     );
   }
 
-  /// `Находит одинаковые ссылки (без учёта UTM-меток и завершающего слэша) и удаляет копии.`
+  /// `В режиме «Все» ищет повторы и в разных папках. Сохраняет первую ссылку по порядку.`
   String get actionDuplicateBookmarksDesc {
     return Intl.message(
-      'Находит одинаковые ссылки (без учёта UTM-меток и завершающего слэша) и удаляет копии.',
+      'В режиме «Все» ищет повторы и в разных папках. Сохраняет первую ссылку по порядку.',
       name: 'actionDuplicateBookmarksDesc',
       desc: '',
       args: [],
@@ -1490,11 +1550,31 @@ class S {
     );
   }
 
-  /// `Удаляет utm_*, fbclid, gclid, si и служебные параметры плейлистов в URL.`
+  /// `Удаляет utm_*, fbclid, gclid, si, ref и другие метки.`
   String get actionCleanUrlsDesc {
     return Intl.message(
-      'Удаляет utm_*, fbclid, gclid, si и служебные параметры плейлистов в URL.',
+      'Удаляет utm_*, fbclid, gclid, si, ref и другие метки.',
       name: 'actionCleanUrlsDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Упростить ссылки на видео`
+  String get actionSimplifyVideosTitle {
+    return Intl.message(
+      'Упростить ссылки на видео',
+      name: 'actionSimplifyVideosTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Оставляет только ID видео. Время начала и привязка к плейлисту будут удалены из ссылок.`
+  String get actionSimplifyVideosDesc {
+    return Intl.message(
+      'Оставляет только ID видео. Время начала и привязка к плейлисту будут удалены из ссылок.',
+      name: 'actionSimplifyVideosDesc',
       desc: '',
       args: [],
     );
@@ -1510,20 +1590,20 @@ class S {
     );
   }
 
-  /// `Обновляет устаревшие http:// ссылки на https://, не трогая localhost и локальные адреса.`
+  /// `Меняет только протокол. Поддержка HTTPS на сайте не проверяется.`
   String get actionUpgradeHttpsDesc {
     return Intl.message(
-      'Обновляет устаревшие http:// ссылки на https://, не трогая localhost и локальные адреса.',
+      'Меняет только протокол. Поддержка HTTPS на сайте не проверяется.',
       name: 'actionUpgradeHttpsDesc',
       desc: '',
       args: [],
     );
   }
 
-  /// `Разложить по каналам`
+  /// `Сортировать по каналу`
   String get actionSortByChannelTitle {
     return Intl.message(
-      'Разложить по каналам',
+      'Сортировать по каналу',
       name: 'actionSortByChannelTitle',
       desc: '',
       args: [],
@@ -1540,10 +1620,10 @@ class S {
     );
   }
 
-  /// `Разложить по доменам`
+  /// `Сортировать по домену`
   String get actionSortByDomainTitle {
     return Intl.message(
-      'Разложить по доменам',
+      'Сортировать по домену',
       name: 'actionSortByDomainTitle',
       desc: '',
       args: [],
@@ -1760,10 +1840,10 @@ class S {
     );
   }
 
-  /// `Находит каналы, на которых не выходили видео год и дольше (срок настраивается), и позволяет отписаться.`
+  /// `Подписки всего аккаунта. После подтверждения отписка сразу применяется в YouTube.`
   String get actionInactiveSubsDesc {
     return Intl.message(
-      'Находит каналы, на которых не выходили видео год и дольше (срок настраивается), и позволяет отписаться.',
+      'Подписки всего аккаунта. После подтверждения отписка сразу применяется в YouTube.',
       name: 'actionInactiveSubsDesc',
       desc: '',
       args: [],
@@ -1880,10 +1960,20 @@ class S {
     );
   }
 
-  /// `Все каналы выкладывали видео в выбранный период.`
+  /// `Отписка сразу применяется в YouTube. Отмена изменений в приложении не вернёт подписки.`
+  String get inactiveSubsImmediate {
+    return Intl.message(
+      'Отписка сразу применяется в YouTube. Отмена изменений в приложении не вернёт подписки.',
+      name: 'inactiveSubsImmediate',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Неактивных каналов среди проверенных не найдено.`
   String get inactiveSubsNoneFound {
     return Intl.message(
-      'Все каналы выкладывали видео в выбранный период.',
+      'Неактивных каналов среди проверенных не найдено.',
       name: 'inactiveSubsNoneFound',
       desc: '',
       args: [],
@@ -1975,6 +2065,551 @@ class S {
     return Intl.message(
       'Экспорт CSV',
       name: 'exportYouTubeCsv',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Граф`
+  String get navGraph {
+    return Intl.message('Граф', name: 'navGraph', desc: '', args: []);
+  }
+
+  /// `2D схема`
+  String get graphMode2d {
+    return Intl.message('2D схема', name: 'graphMode2d', desc: '', args: []);
+  }
+
+  /// `3D граф`
+  String get graphMode3d {
+    return Intl.message('3D граф', name: 'graphMode3d', desc: '', args: []);
+  }
+
+  /// `2D`
+  String get graphMode2dShort {
+    return Intl.message('2D', name: 'graphMode2dShort', desc: '', args: []);
+  }
+
+  /// `3D`
+  String get graphMode3dShort {
+    return Intl.message('3D', name: 'graphMode3dShort', desc: '', args: []);
+  }
+
+  /// `Восстановление сессии…`
+  String get startupRestoringSession {
+    return Intl.message(
+      'Восстановление сессии…',
+      name: 'startupRestoringSession',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Загрузка плейлистов YouTube…`
+  String get startupLoadingYouTube {
+    return Intl.message(
+      'Загрузка плейлистов YouTube…',
+      name: 'startupLoadingYouTube',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Чтение закладок Chrome…`
+  String get startupLoadingChrome {
+    return Intl.message(
+      'Чтение закладок Chrome…',
+      name: 'startupLoadingChrome',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Плейлист «{title}» ({current} из {total}) • {videos} видео`
+  String startupImportingPlaylist(
+    String title,
+    int current,
+    int total,
+    int videos,
+  ) {
+    return Intl.message(
+      'Плейлист «$title» ($current из $total) • $videos видео',
+      name: 'startupImportingPlaylist',
+      desc: '',
+      args: [title, current, total, videos],
+    );
+  }
+
+  /// `Плейлист «{title}» ({current} из {total})`
+  String startupImportingPlaylistStart(String title, int current, int total) {
+    return Intl.message(
+      'Плейлист «$title» ($current из $total)',
+      name: 'startupImportingPlaylistStart',
+      desc: '',
+      args: [title, current, total],
+    );
+  }
+
+  /// `Профиль: {profile}`
+  String startupImportingChromeProfile(String profile) {
+    return Intl.message(
+      'Профиль: $profile',
+      name: 'startupImportingChromeProfile',
+      desc: '',
+      args: [profile],
+    );
+  }
+
+  /// `«{title}» • {loaded} из {totalVideos} видео ({playlists} пл.)`
+  String startupImportingVideos(
+    String title,
+    int loaded,
+    int totalVideos,
+    int playlists,
+  ) {
+    return Intl.message(
+      '«$title» • $loaded из $totalVideos видео ($playlists пл.)',
+      name: 'startupImportingVideos',
+      desc: '',
+      args: [title, loaded, totalVideos, playlists],
+    );
+  }
+
+  /// `Профиль: {profile} • {count} закладок`
+  String startupImportedChromeCount(String profile, int count) {
+    return Intl.message(
+      'Профиль: $profile • $count закладок',
+      name: 'startupImportedChromeCount',
+      desc: '',
+      args: [profile, count],
+    );
+  }
+
+  /// `Все`
+  String get graphFilterAll {
+    return Intl.message('Все', name: 'graphFilterAll', desc: '', args: []);
+  }
+
+  /// `Поиск по закладкам и папкам`
+  String get graphSearchHint {
+    return Intl.message(
+      'Поиск по закладкам и папкам',
+      name: 'graphSearchHint',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Настройки графа`
+  String get graphSettingsTitle {
+    return Intl.message(
+      'Настройки графа',
+      name: 'graphSettingsTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Показывать закладки и видео`
+  String get graphShowItems {
+    return Intl.message(
+      'Показывать закладки и видео',
+      name: 'graphShowItems',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Связи (каналы, домены, теги, дубли)`
+  String get graphShowRelations {
+    return Intl.message(
+      'Связи (каналы, домены, теги, дубли)',
+      name: 'graphShowRelations',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Подписи узлов`
+  String get graphShowLabels {
+    return Intl.message(
+      'Подписи узлов',
+      name: 'graphShowLabels',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Автовращение 3D`
+  String get graphAutoRotate3d {
+    return Intl.message(
+      'Автовращение 3D',
+      name: 'graphAutoRotate3d',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Лимит узлов`
+  String get graphNodeLimit {
+    return Intl.message(
+      'Лимит узлов',
+      name: 'graphNodeLimit',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Сбросить камеру`
+  String get graphResetView {
+    return Intl.message(
+      'Сбросить камеру',
+      name: 'graphResetView',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Пересчитать раскладку`
+  String get graphRelayout {
+    return Intl.message(
+      'Пересчитать раскладку',
+      name: 'graphRelayout',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Приблизить`
+  String get graphZoomIn {
+    return Intl.message('Приблизить', name: 'graphZoomIn', desc: '', args: []);
+  }
+
+  /// `Отдалить`
+  String get graphZoomOut {
+    return Intl.message('Отдалить', name: 'graphZoomOut', desc: '', args: []);
+  }
+
+  /// `{nodes} узлов • {edges} связей`
+  String graphStatsSummary(int nodes, int edges) {
+    return Intl.message(
+      '$nodes узлов • $edges связей',
+      name: 'graphStatsSummary',
+      desc: '',
+      args: [nodes, edges],
+    );
+  }
+
+  /// `Показано {shown} из {total}`
+  String graphTruncatedHint(int shown, int total) {
+    return Intl.message(
+      'Показано $shown из $total',
+      name: 'graphTruncatedHint',
+      desc: '',
+      args: [shown, total],
+    );
+  }
+
+  /// `Закладки`
+  String get graphLegendRoot {
+    return Intl.message(
+      'Закладки',
+      name: 'graphLegendRoot',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Папка / плейлист`
+  String get graphLegendCollection {
+    return Intl.message(
+      'Папка / плейлист',
+      name: 'graphLegendCollection',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Элемент`
+  String get graphLegendItem {
+    return Intl.message('Элемент', name: 'graphLegendItem', desc: '', args: []);
+  }
+
+  /// `Связь`
+  String get graphLegendCrossLink {
+    return Intl.message(
+      'Связь',
+      name: 'graphLegendCrossLink',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Связей: {count}`
+  String graphConnectionsCount(int count) {
+    return Intl.message(
+      'Связей: $count',
+      name: 'graphConnectionsCount',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `Открыть в списке`
+  String get graphOpenInSection {
+    return Intl.message(
+      'Открыть в списке',
+      name: 'graphOpenInSection',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Открыть ссылку`
+  String get graphOpenLink {
+    return Intl.message(
+      'Открыть ссылку',
+      name: 'graphOpenLink',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Граф пока пуст`
+  String get graphEmptyTitle {
+    return Intl.message(
+      'Граф пока пуст',
+      name: 'graphEmptyTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Подключите YouTube или импортируйте закладки Chrome, чтобы увидеть дерево связей.`
+  String get graphEmptySubtitle {
+    return Intl.message(
+      'Подключите YouTube или импортируйте закладки Chrome, чтобы увидеть дерево связей.',
+      name: 'graphEmptySubtitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Найдено: {count}`
+  String graphMatchesCount(int count) {
+    return Intl.message(
+      'Найдено: $count',
+      name: 'graphMatchesCount',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `Обновление закладок в фоне…`
+  String get bgSyncRefreshing {
+    return Intl.message(
+      'Обновление закладок в фоне…',
+      name: 'bgSyncRefreshing',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Обновление: {detail}`
+  String bgSyncRefreshingDetail(String detail) {
+    return Intl.message(
+      'Обновление: $detail',
+      name: 'bgSyncRefreshingDetail',
+      desc: '',
+      args: [detail],
+    );
+  }
+
+  /// `Актуально (проверено с кэшем)`
+  String get bgSyncUpToDate {
+    return Intl.message(
+      'Актуально (проверено с кэшем)',
+      name: 'bgSyncUpToDate',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Обновлено из источника (изменений: {count})`
+  String bgSyncUpdated(int count) {
+    return Intl.message(
+      'Обновлено из источника (изменений: $count)',
+      name: 'bgSyncUpdated',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `Есть свежие данные (несохранённые правки сохранены)`
+  String get bgSyncPendingConflict {
+    return Intl.message(
+      'Есть свежие данные (несохранённые правки сохранены)',
+      name: 'bgSyncPendingConflict',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Применить`
+  String get bgSyncApplyFresh {
+    return Intl.message(
+      'Применить',
+      name: 'bgSyncApplyFresh',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Не удалось обновить в фоне (показан кэш)`
+  String get bgSyncFailed {
+    return Intl.message(
+      'Не удалось обновить в фоне (показан кэш)',
+      name: 'bgSyncFailed',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Повторить`
+  String get bgSyncRetry {
+    return Intl.message('Повторить', name: 'bgSyncRetry', desc: '', args: []);
+  }
+
+  /// `Скрыть`
+  String get bgSyncDismiss {
+    return Intl.message('Скрыть', name: 'bgSyncDismiss', desc: '', args: []);
+  }
+
+  /// `Сортировка списка`
+  String get collectionSortTooltip {
+    return Intl.message(
+      'Сортировка списка',
+      name: 'collectionSortTooltip',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Ручной порядок`
+  String get collectionSortManual {
+    return Intl.message(
+      'Ручной порядок',
+      name: 'collectionSortManual',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Название: А → Я`
+  String get collectionSortTitleAsc {
+    return Intl.message(
+      'Название: А → Я',
+      name: 'collectionSortTitleAsc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Название: Я → А`
+  String get collectionSortTitleDesc {
+    return Intl.message(
+      'Название: Я → А',
+      name: 'collectionSortTitleDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Последняя добавленная запись (сначала новые)`
+  String get collectionSortLatestItemDesc {
+    return Intl.message(
+      'Последняя добавленная запись (сначала новые)',
+      name: 'collectionSortLatestItemDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Последняя добавленная запись (сначала старые)`
+  String get collectionSortLatestItemAsc {
+    return Intl.message(
+      'Последняя добавленная запись (сначала старые)',
+      name: 'collectionSortLatestItemAsc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Дата публикации последнего видео`
+  String get collectionSortLatestPublishedDesc {
+    return Intl.message(
+      'Дата публикации последнего видео',
+      name: 'collectionSortLatestPublishedDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Больше элементов`
+  String get collectionSortItemCountDesc {
+    return Intl.message(
+      'Больше элементов',
+      name: 'collectionSortItemCountDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Меньше элементов`
+  String get collectionSortItemCountAsc {
+    return Intl.message(
+      'Меньше элементов',
+      name: 'collectionSortItemCountAsc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Дата создания (сначала новые)`
+  String get collectionSortCreatedDesc {
+    return Intl.message(
+      'Дата создания (сначала новые)',
+      name: 'collectionSortCreatedDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Дата создания (сначала старые)`
+  String get collectionSortCreatedAsc {
+    return Intl.message(
+      'Дата создания (сначала старые)',
+      name: 'collectionSortCreatedAsc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Закрепить как ручной порядок`
+  String get collectionSortLockManual {
+    return Intl.message(
+      'Закрепить как ручной порядок',
+      name: 'collectionSortLockManual',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Сбросить в ручной порядок`
+  String get collectionSortResetManual {
+    return Intl.message(
+      'Сбросить в ручной порядок',
+      name: 'collectionSortResetManual',
       desc: '',
       args: [],
     );

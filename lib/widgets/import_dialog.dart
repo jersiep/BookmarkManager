@@ -85,11 +85,8 @@ class _ImportDialogState extends State<ImportDialog> {
     try {
       final provider = context.read<BookmarkProvider>();
       final session = context.read<UserSessionProvider>();
-      final counts = await provider.importChromeProfileFile(profile.path);
-      await session.enableChromeSection(
-        profilePath: profile.path,
-        profileLabel: profile.label,
-      );
+      final counts = await provider.importChromeProfileFile(profile);
+      await session.enableChromeSection();
       if (!mounted) return;
       setState(
         () => _statusMessage = S
@@ -297,12 +294,11 @@ class _ImportDialogState extends State<ImportDialog> {
     setState(() => _statusMessage = S.of(context).exportedSuccess);
   }
 
-  void _importYouTubeUrls() {
+  void _importYouTubeUrls(String? targetId) {
     final raw = _urlsController.text.trim();
     if (raw.isEmpty) return;
 
     final provider = context.read<BookmarkProvider>();
-    var targetId = _targetCollectionId;
     var createdCols = 0;
     if (targetId == null) {
       final created = provider.createCollection(
@@ -335,6 +331,10 @@ class _ImportDialogState extends State<ImportDialog> {
     final isChrome = widget.section == BookmarkSection.chrome;
     final provider = context.watch<BookmarkProvider>();
     final ytCollections = provider.collectionsFor(BookmarkSection.youtube);
+
+    final targetId = ytCollections.any((c) => c.id == _targetCollectionId)
+        ? _targetCollectionId
+        : ytCollections.firstOrNull?.id;
 
     return AlertDialog(
       title: Text(isChrome ? l10n.importChromeTitle : l10n.importYouTubeTitle),
@@ -448,10 +448,7 @@ class _ImportDialogState extends State<ImportDialog> {
                 if (ytCollections.isNotEmpty) ...<Widget>[
                   DropdownButtonFormField<String>(
                     isExpanded: true,
-                    initialValue:
-                        ytCollections.any((c) => c.id == _targetCollectionId)
-                        ? _targetCollectionId
-                        : ytCollections.first.id,
+                    initialValue: targetId,
                     decoration: InputDecoration(
                       labelText: l10n.targetCollectionLabel,
                     ),
@@ -480,7 +477,9 @@ class _ImportDialogState extends State<ImportDialog> {
                 Align(
                   alignment: Alignment.centerRight,
                   child: FilledButton.icon(
-                    onPressed: _busy ? null : _importYouTubeUrls,
+                    onPressed: _busy
+                        ? null
+                        : () => _importYouTubeUrls(targetId),
                     icon: const Icon(Icons.playlist_add),
                     label: Text(l10n.importUrlsAction),
                   ),

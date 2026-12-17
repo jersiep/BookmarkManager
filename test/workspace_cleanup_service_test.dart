@@ -5,6 +5,7 @@ import 'package:bookmark_manager/models/bookmark_section.dart';
 import 'package:bookmark_manager/models/bookmark_sort.dart';
 import 'package:bookmark_manager/providers/bookmark_provider.dart';
 import 'package:bookmark_manager/services/workspace_cleanup_service.dart';
+import 'package:bookmark_manager/utils/url_utils.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -282,9 +283,13 @@ void main() {
     expect(analysis.emptyCollectionIds, isNot(contains('chr_other')));
     expect(analysis.cleanableUrls['b1'], 'http://dart.dev/guides?tab=api');
     expect(analysis.upgradableHttpUrls, <String, String>{
-      'b1': 'https://dart.dev/guides?tab=api',
+      'b1': 'https://dart.dev/guides?utm_source=x&tab=api',
     });
     expect(analysis.upgradableHttpUrls.containsKey('b_local'), isFalse);
+    // Both URLs have multiple suggestions. Each bookmark counts once.
+    expect(analysis.totalActionableCount, 4);
+    provider.runCleanupAction(BookmarkSection.chrome, CleanupActionId.upgradeHttpToHttps);
+    expect(provider.workingItems.first.url, 'https://dart.dev/guides?utm_source=x&tab=api');
 
     provider.runCleanupAction(
       BookmarkSection.chrome,
@@ -618,5 +623,108 @@ void main() {
     expect(provider.collectionsFor(BookmarkSection.youtube).length, 3);
     expect(provider.totalItemsForSection(BookmarkSection.youtube), 4);
     expect(provider.hasPendingChangesFor(BookmarkSection.youtube), isFalse);
+  });
+
+  test('handles legacy non-UTF-8 percent-encoded and non-HTTP bookmark URLs without throwing', () {
+    const legacyCp1251Url = 'https://forum.example.ru/search?q=%CF%F0%E8%E2%E5%F2';
+    const malformedPctUrl = 'https://example.com/page?x=100%';
+    const badYouTubePathUrl =
+        'https://www.youtube.com/%CF%F0%E8%E2%E5%F2?v=abc12345678&bad=%CF';
+    const jsBookmarkUrl = 'javascript:void(0)';
+    const chromeInternalUrl = 'chrome://settings';
+
+    expect(
+      WorkspaceCleanupService.cleanUrl(
+        legacyCp1251Url,
+        section: BookmarkSection.chrome,
+      ),
+      legacyCp1251Url,
+    );
+    expect(
+      WorkspaceCleanupService.cleanUrl(
+        malformedPctUrl,
+        section: BookmarkSection.chrome,
+      ),
+      malformedPctUrl,
+    );
+    expect(
+      WorkspaceCleanupService.tryUpgradeHttpToHttps(
+        'http://forum.example.ru/search?q=%CF%F0%E8%E2%E5%F2',
+      ),
+      'https://forum.example.ru/search?q=%CF%F0%E8%E2%E5%F2',
+    );
+    expect(WorkspaceCleanupService.tryUpgradeHttpToHttps(jsBookmarkUrl), isNull);
+    expect(
+      UrlUtils.extractHost(legacyCp1251Url),
+      'forum.example.ru',
+    );
+    expect(UrlUtils.extractYouTubeVideoId(badYouTubePathUrl), isNull);
+    expect(UrlUtils.extractYouTubePlaylistId(legacyCp1251Url), isNull);
+
+    final provider = BookmarkProvider(youtubeApi: YouTubeApi());
+    provider.loadInitialSnapshot(
+      collections: <BookmarkCollection>[
+        BookmarkCollection(
+          id: 'chr_bar',
+          section: BookmarkSection.chrome,
+          title: 'Bookmarks Bar',
+          externalId: '1',
+          order: 0,
+          createdAt: now,
+          updatedAt: now,
+        ),
+      ],
+      items: <BookmarkItem>[
+        BookmarkItem(
+          id: 'u_cp1251',
+          section: BookmarkSection.chrome,
+          collectionId: 'chr_bar',
+          title: 'Legacy Search',
+          url: legacyCp1251Url,
+          order: 0,
+          addedAt: now,
+          updatedAt: now,
+        ),
+        BookmarkItem(
+          id: 'u_bad_pct',
+          section: BookmarkSection.chrome,
+          collectionId: 'chr_bar',
+          title: 'Percent Bug',
+          url: malformedPctUrl,
+          order: 1,
+          addedAt: now,
+          updatedAt: now,
+        ),
+        BookmarkItem(
+          id: 'u_js',
+          section: BookmarkSection.chrome,
+          collectionId: 'chr_bar',
+          title: 'Bookmarklet',
+          url: jsBookmarkUrl,
+          order: 2,
+          addedAt: now,
+          updatedAt: now,
+        ),
+        BookmarkItem(
+          id: 'u_chrome',
+          section: BookmarkSection.chrome,
+          collectionId: 'chr_bar',
+          title: 'Settings',
+          url: chromeInternalUrl,
+          order: 3,
+          addedAt: now,
+          updatedAt: now,
+        ),
+      ],
+    );
+
+    final analysis = provider.analyzeCleanup(BookmarkSection.chrome);
+    expect(analysis.duplicateItemIds, isEmpty);
+    expect(
+      WorkspaceCleanupService.canonicalDedupeKey(
+        provider.visibleItems(BookmarkSection.chrome).first,
+      ),
+      legacyCp1251Url.toLowerCase(),
+    );
   });
 }

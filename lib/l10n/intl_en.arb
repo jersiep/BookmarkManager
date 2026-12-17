@@ -104,9 +104,16 @@
       "deleted": { "type": "int" }
     }
   },
+  "chromeFileChanged": "Chrome bookmarks have changed on disk. Reload the profile before saving.",
+  "youtubePartialSync": "Some changes are already on YouTube. Cancel only discards the remaining draft.",
+  "youtubeWriteUnknown": "YouTube did not confirm the write. Reload the section and check the result before making more changes. Reloading discards unsaved edits.",
+  "youtubeMissingId": "Missing YouTube identifier. Reload the section before retrying.",
+  "invalidYouTubeVideo": "Invalid YouTube video link for “{title}”.",
+  "@invalidYouTubeVideo": {"placeholders": {"title": {"type": "String"}}},
   "saveAndSync": "Save & Sync",
   "cancelChanges": "Cancel",
   "changesSavedSuccess": "Changes saved and synced",
+  "changesSavedChromeRestartHint": "Changes saved to the Chrome profile file. Restart Chrome to pick up the updates.",
   "changesReverted": "Changes canceled and reverted to the previous state",
   "syncFailedError": "Sync failed: {error}",
   "@syncFailedError": {
@@ -220,13 +227,13 @@
     }
   },
   "quickActionsAllClean": "All clean",
-  "quickActionsIssuesFound": "{count} items to clean",
+  "quickActionsIssuesFound": "{count} items to review",
   "@quickActionsIssuesFound": {
     "placeholders": {
       "count": { "type": "int" }
     }
   },
-  "quickActionsStagedNote": "All actions stage locally — review and click Save & Sync or Cancel at the top.",
+  "quickActionsStagedNote": "Review or cancel bookmark and playlist edits before saving.",
   "quickActionsRun": "Run",
   "quickActionsSelect": "Select",
   "quickActionsDoneSnack": "Staged {count} change(s). Click Save & Sync or Cancel to revert.",
@@ -240,7 +247,7 @@
   "actionDuplicateVideosTitle": "Remove duplicates in playlists",
   "actionDuplicateVideosDesc": "Removes repeated additions of the same video within each playlist.",
   "actionDuplicateBookmarksTitle": "Remove duplicate bookmarks",
-  "actionDuplicateBookmarksDesc": "Finds matching URLs (ignoring UTM params and trailing slashes) and drops copies.",
+  "actionDuplicateBookmarksDesc": "All items includes matches across folders. Keeps the first link in order.",
   "actionEmptyPlaylistsTitle": "Remove empty playlists",
   "actionEmptyPlaylistsDesc": "Removes empty user playlists while keeping system collections untouched.",
   "actionEmptyFoldersTitle": "Remove empty folders",
@@ -250,12 +257,14 @@
   "actionMergeFoldersTitle": "Merge duplicate folders",
   "actionMergeFoldersDesc": "Merges sibling folders sharing the same name at the same tree level.",
   "actionCleanUrlsTitle": "Strip URL tracking params",
-  "actionCleanUrlsDesc": "Strips utm_*, fbclid, gclid, si, and extra playlist query params from URLs.",
+  "actionCleanUrlsDesc": "Removes utm_*, fbclid, gclid, si, ref and other tracking parameters.",
+  "actionSimplifyVideosTitle": "Simplify video links",
+  "actionSimplifyVideosDesc": "Keeps only the video ID. Links will lose their start times and playlist context.",
   "actionUpgradeHttpsTitle": "Upgrade HTTP to HTTPS",
-  "actionUpgradeHttpsDesc": "Upgrades legacy http:// links to https:// while skipping localhost and LAN hosts.",
-  "actionSortByChannelTitle": "Group by channel & lock",
+  "actionUpgradeHttpsDesc": "Changes only the protocol. HTTPS support is not verified.",
+  "actionSortByChannelTitle": "Sort by channel",
   "actionSortByChannelDesc": "Sorts playlist videos by channel (A–Z) then newest first and locks manual order.",
-  "actionSortByDomainTitle": "Group by domain & lock",
+  "actionSortByDomainTitle": "Sort by domain",
   "actionSortByDomainDesc": "Sorts folder bookmarks by domain and title and locks manual order.",
   "watchLaterTitle": "Watch Later",
   "watchLaterApiLimitedBadge": "API",
@@ -283,7 +292,7 @@
   },
   "mergeDialogSubmit": "Merge",
   "actionInactiveSubsTitle": "Unsubscribe inactive channels",
-  "actionInactiveSubsDesc": "Finds subscribed channels with no uploads for a year or more (customizable period) and lets you unsubscribe.",
+  "actionInactiveSubsDesc": "Scans the entire account. Unsubscribing takes effect immediately on YouTube.",
   "quickActionsScan": "Scan…",
   "inactiveSubsBadgeDefault": "1y+",
   "inactiveSubsDialogTitle": "Inactive YouTube subscriptions",
@@ -317,7 +326,8 @@
       "total": { "type": "int" }
     }
   },
-  "inactiveSubsNoneFound": "All subscribed channels uploaded within the selected period.",
+  "inactiveSubsImmediate": "Unsubscribing takes effect immediately on YouTube. Cancel cannot restore subscriptions.",
+  "inactiveSubsNoneFound": "No inactive channels found among those checked.",
   "inactiveSubsNoUploads": "No published videos",
   "inactiveSubsLastUpload": "Last upload: {date}",
   "@inactiveSubsLastUpload": {
@@ -347,5 +357,130 @@
   "inactiveSubsOpenChannelTooltip": "Open channel on YouTube",
   "importYouTubeJson": "Import JSON (backup)",
   "exportYouTubeJson": "Export JSON (backup)",
-  "exportYouTubeCsv": "Export CSV"
+  "exportYouTubeCsv": "Export CSV",
+  "navGraph": "Graph",
+  "graphMode2d": "2D Blocks",
+  "graphMode3d": "3D Graph",
+  "graphMode2dShort": "2D",
+  "graphMode3dShort": "3D",
+  "startupRestoringSession": "Restoring session…",
+  "startupLoadingYouTube": "Loading YouTube playlists…",
+  "startupLoadingChrome": "Reading Chrome bookmarks…",
+  "startupImportingPlaylist": "Playlist \"{title}\" ({current} of {total}) • {videos} videos",
+  "@startupImportingPlaylist": {
+    "placeholders": {
+      "title": { "type": "String" },
+      "current": { "type": "int" },
+      "total": { "type": "int" },
+      "videos": { "type": "int" }
+    }
+  },
+  "startupImportingPlaylistStart": "Playlist \"{title}\" ({current} of {total})",
+  "@startupImportingPlaylistStart": {
+    "placeholders": {
+      "title": { "type": "String" },
+      "current": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "startupImportingChromeProfile": "Profile: {profile}",
+  "@startupImportingChromeProfile": {
+    "placeholders": {
+      "profile": { "type": "String" }
+    }
+  },
+  "startupImportingVideos": "\"{title}\" • {loaded} of {totalVideos} videos ({playlists} playlists)",
+  "@startupImportingVideos": {
+    "placeholders": {
+      "title": { "type": "String" },
+      "loaded": { "type": "int" },
+      "totalVideos": { "type": "int" },
+      "playlists": { "type": "int" }
+    }
+  },
+  "startupImportedChromeCount": "Profile: {profile} • {count} bookmarks",
+  "@startupImportedChromeCount": {
+    "placeholders": {
+      "profile": { "type": "String" },
+      "count": { "type": "int" }
+    }
+  },
+  "graphFilterAll": "All",
+  "graphSearchHint": "Search bookmarks and folders",
+  "graphSettingsTitle": "Graph settings",
+  "graphShowItems": "Show bookmarks & videos",
+  "graphShowRelations": "Cross-links (channels, domains, tags, duplicates)",
+  "graphShowLabels": "Node labels",
+  "graphAutoRotate3d": "Auto-rotate 3D",
+  "graphNodeLimit": "Node limit",
+  "graphResetView": "Reset view",
+  "graphRelayout": "Re-run layout",
+  "graphZoomIn": "Zoom in",
+  "graphZoomOut": "Zoom out",
+  "graphStatsSummary": "{nodes} nodes • {edges} links",
+  "@graphStatsSummary": {
+    "placeholders": {
+      "nodes": { "type": "int" },
+      "edges": { "type": "int" }
+    }
+  },
+  "graphTruncatedHint": "Showing {shown} of {total}",
+  "@graphTruncatedHint": {
+    "placeholders": {
+      "shown": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "graphLegendRoot": "Bookmarks",
+  "graphLegendCollection": "Folder / Playlist",
+  "graphLegendItem": "Item",
+  "graphLegendCrossLink": "Cross-link",
+  "graphConnectionsCount": "Connections: {count}",
+  "@graphConnectionsCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "graphOpenInSection": "Open in list",
+  "graphOpenLink": "Open link",
+  "graphEmptyTitle": "Graph is empty",
+  "graphEmptySubtitle": "Connect YouTube or import Chrome bookmarks to explore the relationship graph.",
+  "graphMatchesCount": "Matches: {count}",
+  "@graphMatchesCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "bgSyncRefreshing": "Refreshing bookmarks in background…",
+  "bgSyncRefreshingDetail": "Refreshing: {detail}",
+  "@bgSyncRefreshingDetail": {
+    "placeholders": {
+      "detail": { "type": "String" }
+    }
+  },
+  "bgSyncUpToDate": "Up to date (verified with cache)",
+  "bgSyncUpdated": "Updated from source ({count} changes)",
+  "@bgSyncUpdated": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "bgSyncPendingConflict": "Fresh data available (unsaved edits kept)",
+  "bgSyncApplyFresh": "Apply",
+  "bgSyncFailed": "Background refresh failed (showing cache)",
+  "bgSyncRetry": "Retry",
+  "bgSyncDismiss": "Dismiss",
+  "collectionSortTooltip": "Sort lists",
+  "collectionSortManual": "Manual order",
+  "collectionSortTitleAsc": "Title: A → Z",
+  "collectionSortTitleDesc": "Title: Z → A",
+  "collectionSortLatestItemDesc": "Latest added item (newest)",
+  "collectionSortLatestItemAsc": "Latest added item (oldest)",
+  "collectionSortLatestPublishedDesc": "Latest uploaded video",
+  "collectionSortItemCountDesc": "Most items first",
+  "collectionSortItemCountAsc": "Fewest items first",
+  "collectionSortCreatedDesc": "Created date (newest)",
+  "collectionSortCreatedAsc": "Created date (oldest)",
+  "collectionSortLockManual": "Lock current order as manual",
+  "collectionSortResetManual": "Reset to manual order"
 }

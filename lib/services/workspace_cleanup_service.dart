@@ -14,7 +14,7 @@ enum CleanupActionId {
 }
 
 class CleanupAnalysis {
-  const CleanupAnalysis({
+  CleanupAnalysis({
     this.unavailableVideoIds = const <String>[],
     this.duplicateItemIds = const <String>[],
     this.emptyCollectionIds = const <String>[],
@@ -22,7 +22,7 @@ class CleanupAnalysis {
     this.cleanableUrls = const <String, String>{},
     this.upgradableHttpUrls = const <String, String>{},
     this.sortableCollectionCount = 0,
-    this.sortableItemCount = 0,
+    this.orderByItemId = const <String, int>{},
   });
 
   final List<String> unavailableVideoIds;
@@ -32,18 +32,22 @@ class CleanupAnalysis {
   final Map<String, String> cleanableUrls;
   final Map<String, String> upgradableHttpUrls;
   final int sortableCollectionCount;
-  final int sortableItemCount;
+  final Map<String, int> orderByItemId;
 
   int get duplicateCollectionsToRemoveCount => duplicateCollectionGroups.values
       .fold(0, (sum, list) => sum + list.length);
 
-  int get totalActionableCount =>
-      unavailableVideoIds.length +
-      duplicateItemIds.length +
-      emptyCollectionIds.length +
-      duplicateCollectionsToRemoveCount +
-      cleanableUrls.length +
-      upgradableHttpUrls.length;
+  late final int totalActionableCount =
+      <String>{
+        ...unavailableVideoIds,
+        ...duplicateItemIds,
+        ...cleanableUrls.keys,
+        ...upgradableHttpUrls.keys,
+      }.length +
+      <String>{
+        ...emptyCollectionIds,
+        ...duplicateCollectionGroups.values.expand((ids) => ids),
+      }.length;
 }
 
 class WorkspaceCleanupService {
@@ -114,45 +118,54 @@ class WorkspaceCleanupService {
       return rawUrl;
     }
 
-    final uri = Uri.tryParse(rawUrl.trim());
-    if (uri == null || !uri.hasScheme) return rawUrl;
-    final scheme = uri.scheme.toLowerCase();
-    if (scheme != 'http' && scheme != 'https') return rawUrl;
-    if (uri.queryParametersAll.isEmpty) return rawUrl;
+    try {
+      final uri = Uri.tryParse(rawUrl.trim());
+      if (uri == null || !uri.hasScheme) return rawUrl;
+      final scheme = uri.scheme.toLowerCase();
+      if (scheme != 'http' && scheme != 'https') return rawUrl;
+      final params = uri.queryParametersAll;
+      if (params.isEmpty) return rawUrl;
 
-    var removedAny = false;
-    final kept = <String, List<String>>{};
-    uri.queryParametersAll.forEach((key, values) {
-      final lowerKey = key.toLowerCase();
-      if (lowerKey.startsWith('utm_') ||
-          _trackingQueryParams.contains(lowerKey)) {
-        removedAny = true;
-      } else {
-        kept[key] = values;
+      var removedAny = false;
+      final kept = <String, List<String>>{};
+      params.forEach((key, values) {
+        final lowerKey = key.toLowerCase();
+        if (lowerKey.startsWith('utm_') ||
+            _trackingQueryParams.contains(lowerKey)) {
+          removedAny = true;
+        } else {
+          kept[key] = values;
+        }
+      });
+      if (!removedAny) return rawUrl;
+
+      if (kept.isEmpty) {
+        return Uri(
+          scheme: uri.scheme,
+          userInfo: uri.userInfo.isEmpty ? null : uri.userInfo,
+          host: uri.host,
+          port: uri.hasPort ? uri.port : null,
+          path: uri.path,
+          fragment: uri.hasFragment ? uri.fragment : null,
+        ).toString();
       }
-    });
-    if (!removedAny) return rawUrl;
-
-    if (kept.isEmpty) {
-      return Uri(
-        scheme: uri.scheme,
-        userInfo: uri.userInfo.isEmpty ? null : uri.userInfo,
-        host: uri.host,
-        port: uri.hasPort ? uri.port : null,
-        path: uri.path,
-        fragment: uri.hasFragment ? uri.fragment : null,
-      ).toString();
+      return uri.replace(queryParameters: kept).toString();
+    } catch (_) {
+      return rawUrl;
     }
-    return uri.replace(queryParameters: kept).toString();
   }
 
   static String? tryUpgradeHttpToHttps(String rawUrl) {
-    final uri = Uri.tryParse(rawUrl.trim());
-    if (uri == null || uri.scheme.toLowerCase() != 'http') return null;
-    final host = uri.host.toLowerCase();
-    if (host.isEmpty) return null;
-    if (_isLocalOrPrivateHost(host)) return null;
-    return uri.replace(scheme: 'https').toString();
+    try {
+      final uri = Uri.tryParse(rawUrl.trim());
+      if (uri == null || uri.scheme.toLowerCase() != 'http') return null;
+      final host = uri.host.toLowerCase();
+      if (host.isEmpty) return null;
+      if (_isLocalOrPrivateHost(host)) return null;
+      return uri.replace(scheme: 'https').toString();
+    } catch (_) {
+      return null;
+    }
   }
 
   static bool _isLocalOrPrivateHost(String host) {
@@ -185,27 +198,31 @@ class WorkspaceCleanupService {
     }
 
     final cleaned = cleanUrl(item.url, section: BookmarkSection.chrome);
-    final uri = Uri.tryParse(cleaned);
-    if (uri == null || !uri.hasScheme) {
+    try {
+      final uri = Uri.tryParse(cleaned);
+      if (uri == null || !uri.hasScheme) {
+        return UrlUtils.normalizeUrl(cleaned).toLowerCase();
+      }
+      var path = uri.path;
+      if (path.length > 1 && path.endsWith('/')) {
+        path = path.substring(0, path.length - 1);
+      }
+      final sortedParams = uri.queryParametersAll.entries.toList()
+        ..sort((a, b) => a.key.compareTo(b.key));
+      final normalized = uri.replace(
+        scheme: 'https',
+        host: uri.host.toLowerCase(),
+        path: path,
+        queryParameters: sortedParams.isEmpty
+            ? null
+            : <String, List<String>>{
+                for (final e in sortedParams) e.key: e.value,
+              },
+      );
+      return normalized.toString();
+    } catch (_) {
       return UrlUtils.normalizeUrl(cleaned).toLowerCase();
     }
-    var path = uri.path;
-    if (path.length > 1 && path.endsWith('/')) {
-      path = path.substring(0, path.length - 1);
-    }
-    final sortedParams = uri.queryParametersAll.entries.toList()
-      ..sort((a, b) => a.key.compareTo(b.key));
-    final normalized = uri.replace(
-      scheme: 'https',
-      host: uri.host.toLowerCase(),
-      path: path,
-      queryParameters: sortedParams.isEmpty
-          ? null
-          : <String, List<String>>{
-              for (final e in sortedParams) e.key: e.value,
-            },
-    );
-    return normalized.toString();
   }
 
   static List<BookmarkItem> sortedCollectionItems(
@@ -228,7 +245,7 @@ class WorkspaceCleanupService {
     return sorted;
   }
 
-  static Set<String> _subtreeIds(
+  static Set<String> subtreeIds(
     String rootId,
     List<BookmarkCollection> sectionCollections,
   ) {
@@ -273,15 +290,18 @@ class WorkspaceCleanupService {
         ? scopedItems.where(isUnavailableYouTubeVideo).map((i) => i.id).toList()
         : const <String>[];
 
+    final byCol = <String, List<BookmarkItem>>{};
+    for (final item in scopedItems) {
+      (byCol[item.collectionId] ??= []).add(item);
+    }
+    for (final list in byCol.values) {
+      list.sort((a, b) => a.order.compareTo(b.order));
+    }
+
     // 2. Duplicate items
     final duplicateItemIds = <String>[];
     if (section == BookmarkSection.youtube) {
-      final byCol = <String, List<BookmarkItem>>{};
-      for (final item in scopedItems) {
-        byCol.putIfAbsent(item.collectionId, () => <BookmarkItem>[]).add(item);
-      }
       for (final list in byCol.values) {
-        list.sort((a, b) => a.order.compareTo(b.order));
         final seen = <String>{};
         for (final item in list) {
           final key = canonicalDedupeKey(item);
@@ -316,7 +336,7 @@ class WorkspaceCleanupService {
 
     final selectedChromeSubtree =
         (section == BookmarkSection.chrome && selectedCollectionId != null)
-        ? _subtreeIds(selectedCollectionId, sectionCollections)
+        ? subtreeIds(selectedCollectionId, sectionCollections)
         : null;
 
     final emptyCollectionIds = <String>[];
@@ -409,8 +429,7 @@ class WorkspaceCleanupService {
         cleanableUrls[item.id] = cleaned;
       }
       if (section == BookmarkSection.chrome) {
-        final baseUrl = cleaned != item.url ? cleaned : item.url;
-        final upgraded = tryUpgradeHttpToHttps(baseUrl);
+        final upgraded = tryUpgradeHttpToHttps(item.url);
         if (upgraded != null) {
           upgradableHttpUrls[item.id] = upgraded;
         }
@@ -419,16 +438,8 @@ class WorkspaceCleanupService {
 
     // 6. Collections whose order changes when sorted by channel/domain
     var sortableCollectionCount = 0;
-    var sortableItemCount = 0;
-    final collectionsToSort = selectedCollectionId == null
-        ? sectionCollections
-        : sectionCollections
-              .where((c) => c.id == selectedCollectionId)
-              .toList();
-    for (final col in collectionsToSort) {
-      final colItems =
-          sectionItems.where((i) => i.collectionId == col.id).toList()
-            ..sort((a, b) => a.order.compareTo(b.order));
+    final orderByItemId = <String, int>{};
+    for (final colItems in byCol.values) {
       if (colItems.length < 2) continue;
       final sorted = sortedCollectionItems(colItems, section: section);
       var differs = false;
@@ -440,7 +451,9 @@ class WorkspaceCleanupService {
       }
       if (differs) {
         sortableCollectionCount++;
-        sortableItemCount += colItems.length;
+        for (var i = 0; i < sorted.length; i++) {
+          orderByItemId[sorted[i].id] = i;
+        }
       }
     }
 
@@ -452,7 +465,7 @@ class WorkspaceCleanupService {
       cleanableUrls: cleanableUrls,
       upgradableHttpUrls: upgradableHttpUrls,
       sortableCollectionCount: sortableCollectionCount,
-      sortableItemCount: sortableItemCount,
+      orderByItemId: orderByItemId,
     );
   }
 }

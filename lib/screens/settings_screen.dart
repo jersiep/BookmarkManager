@@ -7,6 +7,7 @@ import '../providers/bookmark_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/user_session_provider.dart';
 import '../widgets/import_dialog.dart';
+import '../widgets/section_brand_icon.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -14,9 +15,9 @@ class SettingsScreen extends StatelessWidget {
   Future<void> _recheck(BuildContext context) async {
     final session = context.read<UserSessionProvider>();
     final bookmarks = context.read<BookmarkProvider>();
-    final result = await session.recheckCapabilities();
-    if (!context.mounted || result == null) return;
-    bookmarks.applyCapabilityResult(result);
+    await session.recheckCapabilities(
+      onFreshData: bookmarks.reconcileFreshSnapshot,
+    );
   }
 
   Future<void> _switchAccount(BuildContext context) async {
@@ -42,6 +43,7 @@ class SettingsScreen extends StatelessWidget {
     final session = context.watch<UserSessionProvider>();
     final settings = context.watch<SettingsProvider>();
     final user = session.user;
+    final syncing = context.select<BookmarkProvider, bool>((p) => p.isSyncing);
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.navSettings)),
@@ -126,11 +128,13 @@ class SettingsScreen extends StatelessWidget {
                               runSpacing: 8,
                               children: <Widget>[
                                 _CapabilityChip(
+                                  section: BookmarkSection.youtube,
                                   label:
                                       '${l10n.navYouTube}: ${user.youtubeEnabled ? l10n.activeStatus : l10n.disabledStatus}',
                                   active: user.youtubeEnabled,
                                 ),
                                 _CapabilityChip(
+                                  section: BookmarkSection.chrome,
                                   label:
                                       '${l10n.navChrome}: ${user.chromeEnabled ? l10n.activeStatus : l10n.disabledStatus}',
                                   active: user.chromeEnabled,
@@ -178,7 +182,9 @@ class SettingsScreen extends StatelessWidget {
                               children: <Widget>[
                                 if (!user.isDemo)
                                   OutlinedButton.icon(
-                                    onPressed: session.isCheckingCapabilities
+                                    onPressed:
+                                        syncing ||
+                                            session.isCheckingCapabilities
                                         ? null
                                         : () => _recheck(context),
                                     icon: session.isCheckingCapabilities
@@ -194,7 +200,7 @@ class SettingsScreen extends StatelessWidget {
                                   ),
                                 if (!user.isDemo)
                                   OutlinedButton.icon(
-                                    onPressed: session.isSigningIn
+                                    onPressed: syncing || session.isSigningIn
                                         ? null
                                         : () => _switchAccount(context),
                                     icon: const Icon(
@@ -203,15 +209,19 @@ class SettingsScreen extends StatelessWidget {
                                     label: Text(l10n.switchYouTubeAccount),
                                   ),
                                 OutlinedButton.icon(
-                                  onPressed: () => ImportDialog.show(
-                                    context,
-                                    section: BookmarkSection.chrome,
-                                  ),
+                                  onPressed: syncing
+                                      ? null
+                                      : () => ImportDialog.show(
+                                          context,
+                                          section: BookmarkSection.chrome,
+                                        ),
                                   icon: const Icon(Icons.folder_open),
                                   label: Text(l10n.importChromeProfile),
                                 ),
                                 FilledButton.tonalIcon(
-                                  onPressed: () => _signOut(context),
+                                  onPressed: syncing || session.isSigningIn
+                                      ? null
+                                      : () => _signOut(context),
                                   icon: const Icon(Icons.logout),
                                   label: Text(l10n.signOut),
                                 ),
@@ -310,10 +320,15 @@ class SettingsScreen extends StatelessWidget {
 }
 
 class _CapabilityChip extends StatelessWidget {
-  const _CapabilityChip({required this.label, required this.active});
+  const _CapabilityChip({
+    required this.label,
+    required this.active,
+    this.section,
+  });
 
   final String label;
   final bool active;
+  final BookmarkSection? section;
 
   @override
   Widget build(BuildContext context) {
@@ -328,13 +343,16 @@ class _CapabilityChip extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Icon(
-              active ? Icons.check_circle_outline : Icons.block,
-              size: 16,
-              color: active
-                  ? colorScheme.onPrimaryContainer
-                  : colorScheme.onSurfaceVariant,
-            ),
+            if (section != null)
+              SectionBrandIcon(section: section!, size: 16, dimmed: !active)
+            else
+              Icon(
+                active ? Icons.check_circle_outline : Icons.block,
+                size: 16,
+                color: active
+                    ? colorScheme.onPrimaryContainer
+                    : colorScheme.onSurfaceVariant,
+              ),
             const SizedBox(width: 6),
             Text(
               label,

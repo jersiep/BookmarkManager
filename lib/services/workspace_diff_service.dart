@@ -86,10 +86,9 @@ class WorkspaceDiffService {
 
         if (moved) {
           movedItems.add(curr);
-        } else if (contentChanged) {
-          updatedItems.add(curr);
-        } else if (reordered) {
-          reorderedItems.add(curr);
+        } else {
+          if (contentChanged) updatedItems.add(curr);
+          if (reordered) reorderedItems.add(curr);
         }
       }
     }

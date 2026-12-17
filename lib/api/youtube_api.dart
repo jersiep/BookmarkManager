@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:dio/dio.dart';
 
 import '../models/bookmark_collection.dart';
@@ -31,6 +33,10 @@ class YouTubeOEmbedMeta {
   final String title;
   final String authorName;
   final String? thumbnailUrl;
+}
+
+class UnconfirmedYouTubeWrite implements Exception {
+  const UnconfirmedYouTubeWrite();
 }
 
 class YouTubeApi {
@@ -114,45 +120,156 @@ class YouTubeApi {
   }
 
   Future<({List<BookmarkCollection> collections, List<BookmarkItem> items})>
-  fetchAllPlaylistsAndItems({String? likesPlaylistId}) async {
-    final playlists = await fetchMyPlaylists();
-    final allItems = <BookmarkItem>[];
-    for (final playlist in playlists) {
-      final remoteId = playlist.externalId ?? playlist.id;
-      final items = await fetchPlaylistItems(
-        remotePlaylistId: remoteId,
-        localCollectionId: playlist.id,
-      );
-      allItems.addAll(items);
+  fetchAllPlaylistsAndItems({
+    String? likesPlaylistId,
+    void Function({
+      required String playlistTitle,
+      required int loadedVideos,
+      required int totalVideos,
+      required int completedPlaylists,
+      required int totalPlaylists,
+    })?
+    onProgress,
+  }) async {
+    final entries = await _fetchMyPlaylistsWithCounts();
+    final playlists = entries.map((e) => e.collection).toList();
+    final hasExtraLikes =
+        likesPlaylistId != null &&
+        likesPlaylistId.isNotEmpty &&
+        playlists.every((p) => p.externalId != likesPlaylistId);
+    final totalPlaylists = playlists.length + (hasExtraLikes ? 1 : 0);
+    if (totalPlaylists == 0) {
+      return (collections: playlists, items: const <BookmarkItem>[]);
     }
 
-    if (likesPlaylistId != null &&
-        likesPlaylistId.isNotEmpty &&
-        playlists.every((p) => p.externalId != likesPlaylistId)) {
-      try {
-        final likedColId = 'yt_pl_$likesPlaylistId';
-        final likedItems = await fetchPlaylistItems(
-          remotePlaylistId: likesPlaylistId,
-          localCollectionId: likedColId,
-        );
-        if (likedItems.isNotEmpty) {
-          final now = DateTime.now().toUtc();
-          playlists.add(
-            BookmarkCollection(
-              id: likedColId,
-              section: BookmarkSection.youtube,
-              title: 'Liked Videos',
-              externalId: likesPlaylistId,
-              order: playlists.length,
-              createdAt: now,
-              updatedAt: now,
-            ),
-          );
-          allItems.addAll(likedItems);
-        }
-      } catch (e) {
-        appLogger.w('YouTube liked videos fetch skipped: $e');
+    final likedSlot = playlists.length;
+    final itemsBySlot = List<List<BookmarkItem>>.generate(
+      totalPlaylists,
+      (_) => <BookmarkItem>[],
+    );
+    final loadedPerSlot = List<int>.filled(totalPlaylists, 0);
+    final estimatedPerSlot = List<int>.generate(totalPlaylists, (i) {
+      if (i < entries.length) return entries[i].explicitItemCount ?? 0;
+      return 50;
+    });
+
+    var completedPlaylists = 0;
+    final tasks = <({
+      int slot,
+      String remoteId,
+      String localCollectionId,
+      String title,
+      bool ignoreError,
+    })>[];
+
+    // Queue Liked Videos FIRST so its multi-page fetch overlaps with all playlists.
+    if (hasExtraLikes) {
+      tasks.add((
+        slot: likedSlot,
+        remoteId: likesPlaylistId,
+        localCollectionId: 'yt_pl_$likesPlaylistId',
+        title: 'Liked Videos',
+        ignoreError: true,
+      ));
+    }
+
+    for (var i = 0; i < entries.length; i++) {
+      final entry = entries[i];
+      if (entry.explicitItemCount == 0) {
+        completedPlaylists++;
+        continue;
       }
+      tasks.add((
+        slot: i,
+        remoteId: entry.collection.externalId ?? entry.collection.id,
+        localCollectionId: entry.collection.id,
+        title: entry.collection.title,
+        ignoreError: false,
+      ));
+    }
+
+    void emitProgress(String activeTitle) {
+      if (onProgress == null) return;
+      final loaded = loadedPerSlot.fold<int>(0, (sum, v) => sum + v);
+      final estTotal = estimatedPerSlot.fold<int>(0, (sum, v) => sum + v);
+      final safeTotal = completedPlaylists < totalPlaylists
+          ? math.max(estTotal, loaded + 1)
+          : math.max(estTotal, loaded);
+      onProgress(
+        playlistTitle: activeTitle,
+        loadedVideos: loaded,
+        totalVideos: safeTotal,
+        completedPlaylists: completedPlaylists,
+        totalPlaylists: totalPlaylists,
+      );
+    }
+
+    if (tasks.isNotEmpty) {
+      emitProgress(tasks.first.title);
+      const maxConcurrency = 6;
+      final workerCount = math.min(maxConcurrency, tasks.length);
+      var nextTaskIndex = 0;
+
+      Future<void> runWorker() async {
+        while (nextTaskIndex < tasks.length) {
+          final task = tasks[nextTaskIndex++];
+          emitProgress(task.title);
+          try {
+            final fetched = await fetchPlaylistItems(
+              remotePlaylistId: task.remoteId,
+              localCollectionId: task.localCollectionId,
+              onPageLoaded: ({required loadedInPlaylist, reportedTotal}) {
+                loadedPerSlot[task.slot] = loadedInPlaylist;
+                final floor = math.max(
+                  loadedInPlaylist,
+                  reportedTotal ?? loadedInPlaylist,
+                );
+                if (floor > estimatedPerSlot[task.slot] ||
+                    (task.slot == likedSlot && reportedTotal != null)) {
+                  estimatedPerSlot[task.slot] = floor;
+                }
+                emitProgress(task.title);
+              },
+            );
+            itemsBySlot[task.slot] = fetched;
+            loadedPerSlot[task.slot] = fetched.length;
+            estimatedPerSlot[task.slot] = math.max(
+              estimatedPerSlot[task.slot],
+              fetched.length,
+            );
+          } catch (e) {
+            if (!task.ignoreError) rethrow;
+            appLogger.w('YouTube liked videos fetch skipped: $e');
+          } finally {
+            completedPlaylists++;
+            emitProgress(task.title);
+          }
+        }
+      }
+
+      await Future.wait(
+        List<Future<void>>.generate(workerCount, (_) => runWorker()),
+      );
+    }
+
+    final allItems = <BookmarkItem>[];
+    for (var i = 0; i < playlists.length; i++) {
+      allItems.addAll(itemsBySlot[i]);
+    }
+    if (hasExtraLikes && itemsBySlot[likedSlot].isNotEmpty) {
+      final now = DateTime.now().toUtc();
+      playlists.add(
+        BookmarkCollection(
+          id: 'yt_pl_$likesPlaylistId',
+          section: BookmarkSection.youtube,
+          title: 'Liked Videos',
+          externalId: likesPlaylistId,
+          order: playlists.length,
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+      allItems.addAll(itemsBySlot[likedSlot]);
     }
 
     return (collections: playlists, items: allItems);
@@ -184,7 +301,14 @@ class YouTubeApi {
   }
 
   Future<List<BookmarkCollection>> fetchMyPlaylists() async {
-    final result = <BookmarkCollection>[];
+    final entries = await _fetchMyPlaylistsWithCounts();
+    return entries.map((e) => e.collection).toList();
+  }
+
+  Future<List<({BookmarkCollection collection, int? explicitItemCount})>>
+  _fetchMyPlaylistsWithCounts() async {
+    final result =
+        <({BookmarkCollection collection, int? explicitItemCount})>[];
     String? pageToken;
     var order = 0;
 
@@ -208,11 +332,14 @@ class YouTubeApi {
           final snippet =
               (entry['snippet'] as Map<String, dynamic>?) ??
               const <String, dynamic>{};
+          final contentDetails =
+              entry['contentDetails'] as Map<String, dynamic>?;
+          final itemCount = (contentDetails?['itemCount'] as num?)?.toInt();
           final publishedAt =
               DateTime.tryParse((snippet['publishedAt'] as String?) ?? '') ??
               DateTime.now().toUtc();
-          result.add(
-            BookmarkCollection(
+          result.add((
+            collection: BookmarkCollection(
               id: 'yt_pl_$playlistId',
               section: BookmarkSection.youtube,
               title: (snippet['title'] as String?) ?? 'Untitled playlist',
@@ -222,7 +349,8 @@ class YouTubeApi {
               createdAt: publishedAt,
               updatedAt: publishedAt,
             ),
-          );
+            explicitItemCount: itemCount,
+          ));
         }
       }
       pageToken = data['nextPageToken'] as String?;
@@ -234,6 +362,8 @@ class YouTubeApi {
   Future<List<BookmarkItem>> fetchPlaylistItems({
     required String remotePlaylistId,
     required String localCollectionId,
+    void Function({required int loadedInPlaylist, int? reportedTotal})?
+    onPageLoaded,
   }) async {
     final result = <BookmarkItem>[];
     String? pageToken;
@@ -306,6 +436,13 @@ class YouTubeApi {
           );
         }
       }
+      final reportedTotal =
+          ((data['pageInfo'] as Map<String, dynamic>?)?['totalResults'] as num?)
+              ?.toInt();
+      onPageLoaded?.call(
+        loadedInPlaylist: result.length,
+        reportedTotal: reportedTotal,
+      );
       pageToken = data['nextPageToken'] as String?;
     } while (pageToken != null && pageToken.isNotEmpty);
 
@@ -328,9 +465,9 @@ class YouTubeApi {
         'status': const <String, dynamic>{'privacyStatus': 'private'},
       },
     );
-    final id = response.data?['id'] as String?;
-    if (id == null || id.isEmpty) {
-      throw StateError('YouTube API did not return created playlist id.');
+    final id = response.data?['id'];
+    if (id is! String || id.isEmpty) {
+      throw const UnconfirmedYouTubeWrite();
     }
     return id;
   }
@@ -379,9 +516,9 @@ class YouTubeApi {
         },
       },
     );
-    final id = response.data?['id'] as String?;
-    if (id == null || id.isEmpty) {
-      throw StateError('YouTube API did not return created playlistItem id.');
+    final id = response.data?['id'];
+    if (id is! String || id.isEmpty) {
+      throw const UnconfirmedYouTubeWrite();
     }
     return id;
   }
@@ -566,7 +703,6 @@ class YouTubeApi {
                   }
                 }
               } catch (e) {
-                // Empty / private / deleted uploads playlist returns 404; treat as no uploads.
                 appLogger.w(
                   'Uploads check skipped for ${sub.channelTitle}: $e',
                 );

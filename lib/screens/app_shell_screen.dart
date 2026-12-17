@@ -7,6 +7,8 @@ import '../models/bookmark_section.dart';
 import '../providers/bookmark_provider.dart';
 import '../providers/user_session_provider.dart';
 import '../theme/app_theme.dart';
+import '../widgets/background_sync_banner.dart';
+import '../widgets/section_brand_icon.dart';
 
 class AppShellScreen extends StatelessWidget {
   const AppShellScreen({super.key, required this.navigationShell});
@@ -59,29 +61,54 @@ class AppShellScreen extends StatelessWidget {
                     destinations: <NavigationRailDestination>[
                       NavigationRailDestination(
                         icon: _DestinationIcon(
-                          icon: Icons.play_circle_outline,
                           enabled: ytEnabled,
                           hasPending: ytPending,
+                          child: const SectionBrandIcon(
+                            section: BookmarkSection.youtube,
+                            size: 22,
+                          ),
                         ),
                         selectedIcon: _DestinationIcon(
-                          icon: Icons.play_circle_filled,
                           enabled: ytEnabled,
                           hasPending: ytPending,
+                          child: const SectionBrandIcon(
+                            section: BookmarkSection.youtube,
+                            size: 24,
+                          ),
                         ),
                         label: Text(l10n.navYouTube),
                       ),
                       NavigationRailDestination(
                         icon: _DestinationIcon(
-                          icon: Icons.bookmarks_outlined,
                           enabled: chromeEnabled,
                           hasPending: chromePending,
+                          child: const SectionBrandIcon(
+                            section: BookmarkSection.chrome,
+                            size: 22,
+                          ),
                         ),
                         selectedIcon: _DestinationIcon(
-                          icon: Icons.bookmarks,
                           enabled: chromeEnabled,
                           hasPending: chromePending,
+                          child: const SectionBrandIcon(
+                            section: BookmarkSection.chrome,
+                            size: 24,
+                          ),
                         ),
                         label: Text(l10n.navChrome),
+                      ),
+                      NavigationRailDestination(
+                        icon: _DestinationIcon(
+                          enabled: ytEnabled || chromeEnabled,
+                          hasPending: false,
+                          child: const Icon(Icons.hub_outlined),
+                        ),
+                        selectedIcon: _DestinationIcon(
+                          enabled: ytEnabled || chromeEnabled,
+                          hasPending: false,
+                          child: const Icon(Icons.hub),
+                        ),
+                        label: Text(l10n.navGraph),
                       ),
                       NavigationRailDestination(
                         icon: const Icon(Icons.settings_outlined),
@@ -91,7 +118,14 @@ class AppShellScreen extends StatelessWidget {
                     ],
                   ),
                   const VerticalDivider(width: 1),
-                  Expanded(child: navigationShell),
+                  Expanded(
+                    child: Column(
+                      children: <Widget>[
+                        Expanded(child: navigationShell),
+                        const BackgroundSyncBanner(),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -100,36 +134,66 @@ class AppShellScreen extends StatelessWidget {
 
         return Scaffold(
           resizeToAvoidBottomInset: false,
-          body: navigationShell,
+          body: Column(
+            children: <Widget>[
+              Expanded(child: navigationShell),
+              const BackgroundSyncBanner(),
+            ],
+          ),
           bottomNavigationBar: NavigationBar(
             selectedIndex: navigationShell.currentIndex,
             onDestinationSelected: (index) => navigationShell.goBranch(index),
             destinations: <NavigationDestination>[
               NavigationDestination(
                 icon: _DestinationIcon(
-                  icon: Icons.play_circle_outline,
                   enabled: ytEnabled,
                   hasPending: ytPending,
+                  child: const SectionBrandIcon(
+                    section: BookmarkSection.youtube,
+                    size: 22,
+                  ),
                 ),
                 selectedIcon: _DestinationIcon(
-                  icon: Icons.play_circle_filled,
                   enabled: ytEnabled,
                   hasPending: ytPending,
+                  child: const SectionBrandIcon(
+                    section: BookmarkSection.youtube,
+                    size: 24,
+                  ),
                 ),
                 label: l10n.navYouTube,
               ),
               NavigationDestination(
                 icon: _DestinationIcon(
-                  icon: Icons.bookmarks_outlined,
                   enabled: chromeEnabled,
                   hasPending: chromePending,
+                  child: const SectionBrandIcon(
+                    section: BookmarkSection.chrome,
+                    size: 22,
+                  ),
                 ),
                 selectedIcon: _DestinationIcon(
-                  icon: Icons.bookmarks,
                   enabled: chromeEnabled,
                   hasPending: chromePending,
+                  child: const SectionBrandIcon(
+                    section: BookmarkSection.chrome,
+                    size: 24,
+                  ),
                 ),
                 label: l10n.navChrome,
+              ),
+              NavigationDestination(
+                icon: _DestinationIcon(
+                  enabled: ytEnabled || chromeEnabled,
+                  hasPending: false,
+                  child: const Icon(Icons.hub_outlined),
+                ),
+                selectedIcon: _DestinationIcon(
+                  enabled: ytEnabled || chromeEnabled,
+                  hasPending: false,
+                  child: const Icon(Icons.hub),
+                ),
+                label: l10n.navGraph,
               ),
               NavigationDestination(
                 icon: const Icon(Icons.settings_outlined),
@@ -146,20 +210,18 @@ class AppShellScreen extends StatelessWidget {
 
 class _DestinationIcon extends StatelessWidget {
   const _DestinationIcon({
-    required this.icon,
+    required this.child,
     required this.enabled,
     required this.hasPending,
   });
 
-  final IconData icon;
+  final Widget child;
   final bool enabled;
   final bool hasPending;
 
   @override
   Widget build(BuildContext context) {
-    final baseIcon = enabled
-        ? Icon(icon)
-        : Opacity(opacity: 0.45, child: Icon(icon));
+    final baseIcon = enabled ? child : Opacity(opacity: 0.45, child: child);
 
     if (!enabled) {
       return Badge(

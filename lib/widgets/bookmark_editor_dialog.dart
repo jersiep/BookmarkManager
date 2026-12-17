@@ -119,7 +119,7 @@ class _BookmarkEditorDialogState extends State<BookmarkEditorDialog> {
     try {
       final api = context.read<YouTubeApi>();
       final meta = await api.fetchOEmbedMeta(UrlUtils.normalizeUrl(url));
-      if (!mounted) return;
+      if (!mounted || url != _urlController.text.trim()) return;
       if (meta != null) {
         if (_titleController.text.trim().isEmpty) {
           _titleController.text = meta.title;
@@ -184,7 +184,12 @@ class _BookmarkEditorDialogState extends State<BookmarkEditorDialog> {
                           if (value == null || value.trim().isEmpty) {
                             return l10n.validationRequired;
                           }
-                          if (!UrlUtils.isValidHttpUrl(value)) {
+                          if (!UrlUtils.isValidHttpUrl(value) ||
+                              (isYouTube &&
+                                  UrlUtils.extractYouTubeVideoId(
+                                        UrlUtils.normalizeUrl(value),
+                                      ) ==
+                                      null)) {
                             return l10n.validationInvalidUrl;
                           }
                           return null;

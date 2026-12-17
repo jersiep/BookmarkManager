@@ -1,3 +1,4 @@
+import 'package:bookmark_manager/api/dio_api.dart';
 import 'package:bookmark_manager/api/youtube_api.dart';
 import 'package:dio/dio.dart';
 import 'package:bookmark_manager/models/auth_tokens.dart';
@@ -6,6 +7,7 @@ import 'package:bookmark_manager/models/bookmark_collection.dart';
 import 'package:bookmark_manager/models/bookmark_item.dart';
 import 'package:bookmark_manager/models/bookmark_section.dart';
 import 'package:bookmark_manager/providers/user_session_provider.dart';
+import 'package:bookmark_manager/providers/bookmark_provider.dart';
 import 'package:bookmark_manager/services/account_capability_service.dart';
 import 'package:bookmark_manager/services/auth_service.dart';
 import 'package:bookmark_manager/services/security_service.dart';
@@ -19,7 +21,9 @@ class _FakeAuthService implements AuthService {
   bool signedOut = false;
 
   @override
-  Future<AuthTokens?> refreshTokenIfNeeded() async => null;
+  Future<AuthTokens?> refreshTokenIfNeeded() async => refreshed;
+
+  AuthTokens? refreshed;
 
   @override
   Future<AuthUser?> restoreSession() async => null;
@@ -48,10 +52,15 @@ class _FakeCapabilityService extends AccountCapabilityService {
 
   bool youtubeEnabled;
   bool chromeEnabled;
+  Object? loadError;
 
   @override
-  Future<CapabilityProbeResult> probeAndLoad(AuthUser user) async {
+  Future<CapabilityProbeResult> probeAndLoad(
+    AuthUser user, {
+    void Function(StartupProgress progress)? onProgress,
+  }) async {
     return CapabilityProbeResult(
+      loadError: loadError,
       user: user.copyWith(
         youtubeEnabled: youtubeEnabled,
         chromeEnabled: chromeEnabled,
@@ -65,6 +74,39 @@ class _FakeCapabilityService extends AccountCapabilityService {
 void main() {
   setUp(() {
     FlutterSecureStorage.setMockInitialValues(<String, String>{});
+  });
+
+  test('token refresh preserves a lost POST response on retry', () async {
+    final auth = _FakeAuthService()
+      ..refreshed = const AuthTokens(accessToken: 'refreshed');
+    final dio = DioApi(securityService: SecurityService(), authService: auth).dio;
+    var attempts = 0;
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          attempts++;
+          handler.reject(
+            DioException(
+              requestOptions: options,
+              type: attempts == 1
+                  ? DioExceptionType.badResponse
+                  : DioExceptionType.receiveTimeout,
+              response: attempts == 1
+                  ? Response<void>(requestOptions: options, statusCode: 401)
+                  : null,
+            ),
+            true,
+          );
+        },
+      ),
+    );
+    await expectLater(
+      YouTubeApi(dio: dio).createPlaylist(title: 'Example'),
+      throwsA(isA<DioException>().having(
+        (e) => e.type, 'type', DioExceptionType.receiveTimeout,
+      )),
+    );
+    expect(attempts, 2);
   });
 
   test('activates only sections present on signed-in Google account', () async {
@@ -102,6 +144,42 @@ void main() {
     expect(auth.signedOut, isTrue);
     expect(provider.isAuthenticated, isFalse);
   });
+
+  test(
+    'an incomplete recheck preserves the current workspace and account',
+    () async {
+      final caps = _FakeCapabilityService(
+        youtubeEnabled: true,
+        chromeEnabled: false,
+      );
+      final session = UserSessionProvider(
+        authService: _FakeAuthService(
+          userToSignIn: const AuthUser(
+            id: 'u',
+            email: 'u@example.com',
+            displayName: 'User',
+          ),
+        ),
+        capabilityService: caps,
+        securityService: SecurityService(),
+      );
+      addTearDown(session.dispose);
+      await session.signInWithGoogle();
+      caps.youtubeEnabled = false;
+      caps.loadError = StateError('offline');
+      final bookmarks = BookmarkProvider(youtubeApi: YouTubeApi());
+      bookmarks.createCollection(
+        section: BookmarkSection.youtube,
+        title: 'Draft',
+      );
+      await session.recheckCapabilities(
+        onFreshData: bookmarks.reconcileFreshSnapshot,
+      );
+      expect(session.user!.youtubeEnabled, isTrue);
+      expect(session.backgroundSyncStatus.phase, BackgroundSyncPhase.failed);
+      expect(bookmarks.workingCollections.single.title, 'Draft');
+    },
+  );
 
   test('demo access sets exact capability presets without login', () async {
     final provider = UserSessionProvider(

@@ -120,9 +120,16 @@
       "deleted": { "type": "int" }
     }
   },
+  "chromeFileChanged": "Файл закладок Chrome изменился. Перед сохранением заново загрузите профиль.",
+  "youtubePartialSync": "Часть изменений уже сохранена в YouTube. Отмена затронет только оставшийся черновик.",
+  "youtubeWriteUnknown": "YouTube не подтвердил запись. Обновите раздел из источника и проверьте результат перед дальнейшими изменениями. При обновлении несохранённые правки будут потеряны.",
+  "youtubeMissingId": "Нет идентификатора YouTube. Обновите раздел из источника перед повторной попыткой.",
+  "invalidYouTubeVideo": "Неверная ссылка на видео YouTube «{title}».",
+  "@invalidYouTubeVideo": {"placeholders": {"title": {"type": "String"}}},
   "saveAndSync": "Сохранить и синхронизировать",
   "cancelChanges": "Отменить",
   "changesSavedSuccess": "Изменения сохранены и синхронизированы",
+  "changesSavedChromeRestartHint": "Изменения сохранены в файл профиля Chrome. Перезапустите Chrome, чтобы он подхватил обновления.",
   "changesReverted": "Изменения отменены, восстановлено исходное состояние",
   "syncFailedError": "Ошибка синхронизации: {error}",
   "@syncFailedError": {
@@ -236,13 +243,13 @@
     }
   },
   "quickActionsAllClean": "Всё в порядке",
-  "quickActionsIssuesFound": "Найдено задач: {count}",
+  "quickActionsIssuesFound": "Найдено объектов: {count}",
   "@quickActionsIssuesFound": {
     "placeholders": {
       "count": { "type": "int" }
     }
   },
-  "quickActionsStagedNote": "Все действия применяются к черновику — вы сможете сохранить или отменить их сверху.",
+  "quickActionsStagedNote": "Изменения закладок и плейлистов можно проверить и отменить до сохранения.",
   "quickActionsRun": "Выполнить",
   "quickActionsSelect": "Выделить",
   "quickActionsDoneSnack": "Применено к черновику ({count}). Нажмите «Сохранить и синхронизировать» или «Отменить».",
@@ -256,7 +263,7 @@
   "actionDuplicateVideosTitle": "Удалить дубликаты в плейлистах",
   "actionDuplicateVideosDesc": "Удаляет повторные добавления одного и того же видео внутри каждого плейлиста.",
   "actionDuplicateBookmarksTitle": "Удалить дубликаты закладок",
-  "actionDuplicateBookmarksDesc": "Находит одинаковые ссылки (без учёта UTM-меток и завершающего слэша) и удаляет копии.",
+  "actionDuplicateBookmarksDesc": "В режиме «Все» ищет повторы и в разных папках. Сохраняет первую ссылку по порядку.",
   "actionEmptyPlaylistsTitle": "Удалить пустые плейлисты",
   "actionEmptyPlaylistsDesc": "Убирает обычные плейлисты без видео (не трогая системные).",
   "actionEmptyFoldersTitle": "Удалить пустые папки",
@@ -266,12 +273,14 @@
   "actionMergeFoldersTitle": "Объединить дубликаты папок",
   "actionMergeFoldersDesc": "Сливает соседние папки с одинаковым именем на одном уровне дерева.",
   "actionCleanUrlsTitle": "Очистить ссылки от трекинг-меток",
-  "actionCleanUrlsDesc": "Удаляет utm_*, fbclid, gclid, si и служебные параметры плейлистов в URL.",
+  "actionCleanUrlsDesc": "Удаляет utm_*, fbclid, gclid, si, ref и другие метки.",
+  "actionSimplifyVideosTitle": "Упростить ссылки на видео",
+  "actionSimplifyVideosDesc": "Оставляет только ID видео. Время начала и привязка к плейлисту будут удалены из ссылок.",
   "actionUpgradeHttpsTitle": "Перевести HTTP на HTTPS",
-  "actionUpgradeHttpsDesc": "Обновляет устаревшие http:// ссылки на https://, не трогая localhost и локальные адреса.",
-  "actionSortByChannelTitle": "Разложить по каналам",
+  "actionUpgradeHttpsDesc": "Меняет только протокол. Поддержка HTTPS на сайте не проверяется.",
+  "actionSortByChannelTitle": "Сортировать по каналу",
   "actionSortByChannelDesc": "Сортирует видео внутри плейлистов по каналу (А–Я) и дате и закрепляет ручной порядок.",
-  "actionSortByDomainTitle": "Разложить по доменам",
+  "actionSortByDomainTitle": "Сортировать по домену",
   "actionSortByDomainDesc": "Группирует закладки в папках по сайту и названию и закрепляет ручной порядок.",
   "watchLaterTitle": "Смотреть позже",
   "watchLaterApiLimitedBadge": "API",
@@ -299,7 +308,7 @@
   },
   "mergeDialogSubmit": "Объединить",
   "actionInactiveSubsTitle": "Удалить неактивные подписки",
-  "actionInactiveSubsDesc": "Находит каналы, на которых не выходили видео год и дольше (срок настраивается), и позволяет отписаться.",
+  "actionInactiveSubsDesc": "Подписки всего аккаунта. После подтверждения отписка сразу применяется в YouTube.",
   "quickActionsScan": "Проверить…",
   "inactiveSubsBadgeDefault": "1 г.+",
   "inactiveSubsDialogTitle": "Неактивные подписки YouTube",
@@ -333,7 +342,8 @@
       "total": { "type": "int" }
     }
   },
-  "inactiveSubsNoneFound": "Все каналы выкладывали видео в выбранный период.",
+  "inactiveSubsImmediate": "Отписка сразу применяется в YouTube. Отмена изменений в приложении не вернёт подписки.",
+  "inactiveSubsNoneFound": "Неактивных каналов среди проверенных не найдено.",
   "inactiveSubsNoUploads": "Нет опубликованных видео",
   "inactiveSubsLastUpload": "Последнее видео: {date}",
   "@inactiveSubsLastUpload": {
@@ -363,5 +373,130 @@
   "inactiveSubsOpenChannelTooltip": "Открыть канал в YouTube",
   "importYouTubeJson": "Импорт JSON (бэкап)",
   "exportYouTubeJson": "Экспорт JSON (бэкап)",
-  "exportYouTubeCsv": "Экспорт CSV"
+  "exportYouTubeCsv": "Экспорт CSV",
+  "navGraph": "Граф",
+  "graphMode2d": "2D схема",
+  "graphMode3d": "3D граф",
+  "graphMode2dShort": "2D",
+  "graphMode3dShort": "3D",
+  "startupRestoringSession": "Восстановление сессии…",
+  "startupLoadingYouTube": "Загрузка плейлистов YouTube…",
+  "startupLoadingChrome": "Чтение закладок Chrome…",
+  "startupImportingPlaylist": "Плейлист «{title}» ({current} из {total}) • {videos} видео",
+  "@startupImportingPlaylist": {
+    "placeholders": {
+      "title": { "type": "String" },
+      "current": { "type": "int" },
+      "total": { "type": "int" },
+      "videos": { "type": "int" }
+    }
+  },
+  "startupImportingPlaylistStart": "Плейлист «{title}» ({current} из {total})",
+  "@startupImportingPlaylistStart": {
+    "placeholders": {
+      "title": { "type": "String" },
+      "current": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "startupImportingChromeProfile": "Профиль: {profile}",
+  "@startupImportingChromeProfile": {
+    "placeholders": {
+      "profile": { "type": "String" }
+    }
+  },
+  "startupImportingVideos": "«{title}» • {loaded} из {totalVideos} видео ({playlists} пл.)",
+  "@startupImportingVideos": {
+    "placeholders": {
+      "title": { "type": "String" },
+      "loaded": { "type": "int" },
+      "totalVideos": { "type": "int" },
+      "playlists": { "type": "int" }
+    }
+  },
+  "startupImportedChromeCount": "Профиль: {profile} • {count} закладок",
+  "@startupImportedChromeCount": {
+    "placeholders": {
+      "profile": { "type": "String" },
+      "count": { "type": "int" }
+    }
+  },
+  "graphFilterAll": "Все",
+  "graphSearchHint": "Поиск по закладкам и папкам",
+  "graphSettingsTitle": "Настройки графа",
+  "graphShowItems": "Показывать закладки и видео",
+  "graphShowRelations": "Связи (каналы, домены, теги, дубли)",
+  "graphShowLabels": "Подписи узлов",
+  "graphAutoRotate3d": "Автовращение 3D",
+  "graphNodeLimit": "Лимит узлов",
+  "graphResetView": "Сбросить камеру",
+  "graphRelayout": "Пересчитать раскладку",
+  "graphZoomIn": "Приблизить",
+  "graphZoomOut": "Отдалить",
+  "graphStatsSummary": "{nodes} узлов • {edges} связей",
+  "@graphStatsSummary": {
+    "placeholders": {
+      "nodes": { "type": "int" },
+      "edges": { "type": "int" }
+    }
+  },
+  "graphTruncatedHint": "Показано {shown} из {total}",
+  "@graphTruncatedHint": {
+    "placeholders": {
+      "shown": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "graphLegendRoot": "Закладки",
+  "graphLegendCollection": "Папка / плейлист",
+  "graphLegendItem": "Элемент",
+  "graphLegendCrossLink": "Связь",
+  "graphConnectionsCount": "Связей: {count}",
+  "@graphConnectionsCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "graphOpenInSection": "Открыть в списке",
+  "graphOpenLink": "Открыть ссылку",
+  "graphEmptyTitle": "Граф пока пуст",
+  "graphEmptySubtitle": "Подключите YouTube или импортируйте закладки Chrome, чтобы увидеть дерево связей.",
+  "graphMatchesCount": "Найдено: {count}",
+  "@graphMatchesCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "bgSyncRefreshing": "Обновление закладок в фоне…",
+  "bgSyncRefreshingDetail": "Обновление: {detail}",
+  "@bgSyncRefreshingDetail": {
+    "placeholders": {
+      "detail": { "type": "String" }
+    }
+  },
+  "bgSyncUpToDate": "Актуально (проверено с кэшем)",
+  "bgSyncUpdated": "Обновлено из источника (изменений: {count})",
+  "@bgSyncUpdated": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "bgSyncPendingConflict": "Есть свежие данные (несохранённые правки сохранены)",
+  "bgSyncApplyFresh": "Применить",
+  "bgSyncFailed": "Не удалось обновить в фоне (показан кэш)",
+  "bgSyncRetry": "Повторить",
+  "bgSyncDismiss": "Скрыть",
+  "collectionSortTooltip": "Сортировка списка",
+  "collectionSortManual": "Ручной порядок",
+  "collectionSortTitleAsc": "Название: А → Я",
+  "collectionSortTitleDesc": "Название: Я → А",
+  "collectionSortLatestItemDesc": "Последняя добавленная запись (сначала новые)",
+  "collectionSortLatestItemAsc": "Последняя добавленная запись (сначала старые)",
+  "collectionSortLatestPublishedDesc": "Дата публикации последнего видео",
+  "collectionSortItemCountDesc": "Больше элементов",
+  "collectionSortItemCountAsc": "Меньше элементов",
+  "collectionSortCreatedDesc": "Дата создания (сначала новые)",
+  "collectionSortCreatedAsc": "Дата создания (сначала старые)",
+  "collectionSortLockManual": "Закрепить как ручной порядок",
+  "collectionSortResetManual": "Сбросить в ручной порядок"
 }

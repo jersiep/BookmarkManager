@@ -2,12 +2,32 @@ abstract final class UrlUtils {
   static final RegExp _videoIdRegExp = RegExp(r'^[A-Za-z0-9_-]{11}$');
 
   static String extractHost(String rawUrl) {
-    final normalized = normalizeUrl(rawUrl);
-    final uri = Uri.tryParse(normalized);
-    if (uri == null || uri.host.isEmpty) {
+    try {
+      final normalized = normalizeUrl(rawUrl);
+      final uri = Uri.tryParse(normalized);
+      if (uri == null || uri.host.isEmpty) {
+        return rawUrl.trim();
+      }
+      return uri.host.startsWith('www.') ? uri.host.substring(4) : uri.host;
+    } catch (_) {
       return rawUrl.trim();
     }
-    return uri.host.startsWith('www.') ? uri.host.substring(4) : uri.host;
+  }
+
+  static String? _safeQueryParam(Uri uri, String key) {
+    try {
+      return uri.queryParameters[key];
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static List<String> _safePathSegments(Uri uri) {
+    try {
+      return uri.pathSegments;
+    } catch (_) {
+      return const <String>[];
+    }
   }
 
   static String normalizeUrl(String raw) {
@@ -27,6 +47,12 @@ abstract final class UrlUtils {
         uri.host.isNotEmpty;
   }
 
+  static bool _isYouTubeHost(String host) =>
+      host == 'youtube.com' ||
+      host.endsWith('.youtube.com') ||
+      host == 'youtube-nocookie.com' ||
+      host.endsWith('.youtube-nocookie.com');
+
   static String? extractYouTubeVideoId(String input) {
     final trimmed = input.trim();
     if (trimmed.isEmpty) return null;
@@ -39,16 +65,17 @@ abstract final class UrlUtils {
 
     final host = uri.host.toLowerCase();
     if (host == 'youtu.be' || host.endsWith('.youtu.be')) {
-      final segment = uri.pathSegments.isNotEmpty ? uri.pathSegments.first : '';
+      final segments = _safePathSegments(uri);
+      final segment = segments.isNotEmpty ? segments.first : '';
       return _videoIdRegExp.hasMatch(segment) ? segment : null;
     }
 
-    if (host.contains('youtube.com') || host.contains('youtube-nocookie.com')) {
-      final vParam = uri.queryParameters['v'];
+    if (_isYouTubeHost(host)) {
+      final vParam = _safeQueryParam(uri, 'v');
       if (vParam != null && _videoIdRegExp.hasMatch(vParam)) {
         return vParam;
       }
-      final segments = uri.pathSegments;
+      final segments = _safePathSegments(uri);
       if (segments.length >= 2) {
         final first = segments.first;
         if (first == 'shorts' || first == 'live' || first == 'embed') {
@@ -67,7 +94,10 @@ abstract final class UrlUtils {
     final trimmed = input.trim();
     if (trimmed.isEmpty) return null;
     final uri = Uri.tryParse(normalizeUrl(trimmed));
-    final listParam = uri?.queryParameters['list'];
+    final listParam =
+        uri != null && (_isYouTubeHost(uri.host) || uri.host == 'youtu.be')
+        ? _safeQueryParam(uri, 'list')
+        : null;
     if (listParam != null && listParam.isNotEmpty) {
       return listParam;
     }

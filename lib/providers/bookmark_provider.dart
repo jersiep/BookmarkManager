@@ -1,11 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../api/youtube_api.dart';
+import '../generated/l10n.dart';
 import '../models/auth_user.dart';
 import '../models/bookmark_collection.dart';
 import '../models/bookmark_item.dart';
 import '../models/bookmark_section.dart';
 import '../models/bookmark_sort.dart';
+import '../models/collection_sort.dart';
 import '../models/workspace_diff.dart';
 import '../models/workspace_stats.dart';
 import '../models/youtube_subscription.dart';
@@ -15,7 +17,97 @@ import '../services/chrome_local_reader.dart';
 import '../services/demo_workspace_service.dart';
 import '../services/workspace_cleanup_service.dart';
 import '../services/workspace_diff_service.dart';
+import '../services/workspace_collections.dart';
+import '../services/workspace_draft.dart';
+import '../services/workspace_index.dart';
+import '../services/workspace_sync_service.dart';
 import '../utils/url_utils.dart';
+
+class WorkspaceFocusRequest {
+  const WorkspaceFocusRequest({
+    required this.id,
+    required this.section,
+    this.collectionId,
+    this.itemId,
+  });
+
+  final int id;
+  final BookmarkSection section;
+  final String? collectionId;
+  final String? itemId;
+}
+
+class WorkspaceReconcileResult {
+  const WorkspaceReconcileResult({
+    required this.hasChanges,
+    required this.collectionsChanged,
+    required this.itemsChanged,
+    required this.hasDeferredConflict,
+  });
+
+  final bool hasChanges;
+  final int collectionsChanged;
+  final int itemsChanged;
+  final bool hasDeferredConflict;
+}
+
+class _VisibleItemsCacheEntry {
+  const _VisibleItemsCacheEntry({
+    required this.workingRevision,
+    required this.selectedCollectionId,
+    required this.query,
+    required this.sortMode,
+    required this.items,
+  });
+
+  final int workingRevision;
+  final String? selectedCollectionId;
+  final String query;
+  final BookmarkSort sortMode;
+  final List<BookmarkItem> items;
+}
+
+class _StatsCacheEntry {
+  const _StatsCacheEntry({
+    required this.workingRevision,
+    required this.selectedCollectionId,
+    required this.query,
+    required this.sortMode,
+    required this.stats,
+  });
+
+  final int workingRevision;
+  final String? selectedCollectionId;
+  final String query;
+  final BookmarkSort sortMode;
+  final WorkspaceStats stats;
+}
+
+class _CleanupCacheEntry {
+  const _CleanupCacheEntry({
+    required this.workingRevision,
+    required this.selectedCollectionId,
+    required this.analysis,
+  });
+
+  final int workingRevision;
+  final String? selectedCollectionId;
+  final CleanupAnalysis analysis;
+}
+
+class _RegularCollectionsCacheEntry {
+  const _RegularCollectionsCacheEntry({
+    required this.workingRevision,
+    required this.collapsedRevision,
+    required this.sortMode,
+    required this.collections,
+  });
+
+  final int workingRevision;
+  final int collapsedRevision;
+  final CollectionSort sortMode;
+  final List<BookmarkCollection> collections;
+}
 
 class BookmarkProvider extends ChangeNotifier {
   static const String virtualWatchLaterId = '__yt_virtual_watch_later__';
@@ -29,20 +121,24 @@ class BookmarkProvider extends ChangeNotifier {
   }) : _youtubeApi = youtubeApi,
        _chromeReader = chromeReader,
        _chromeParser = chromeParser,
-       _diffService = diffService,
+       _draft = WorkspaceDraft(diffService),
        _cleanupService = cleanupService;
 
   final YouTubeApi _youtubeApi;
   final ChromeLocalReader _chromeReader;
   final ChromeBookmarkParser _chromeParser;
-  final WorkspaceDiffService _diffService;
   final WorkspaceCleanupService _cleanupService;
+  final WorkspaceDraft _draft;
+  late final _collections = WorkspaceCollections(_draft);
+  late final _sync = WorkspaceSyncService(
+    _youtubeApi,
+    _chromeReader,
+    _chromeParser,
+    _draft,
+  );
 
-  List<BookmarkCollection> _committedCollections = <BookmarkCollection>[];
-  List<BookmarkItem> _committedItems = <BookmarkItem>[];
-  List<BookmarkCollection> _workingCollections = <BookmarkCollection>[];
-  List<BookmarkItem> _workingItems = <BookmarkItem>[];
-  String? _originalChromeJson;
+  ChromeProfileFile? get pendingChromeProfile =>
+      _draft.pendingChromeProfile?.profile;
 
   final Map<BookmarkSection, String?> _selectedCollectionIds =
       <BookmarkSection, String?>{
@@ -54,6 +150,11 @@ class BookmarkProvider extends ChangeNotifier {
         BookmarkSection.youtube: BookmarkSort.manual,
         BookmarkSection.chrome: BookmarkSort.manual,
       };
+  final Map<BookmarkSection, CollectionSort> _collectionSortModes =
+      <BookmarkSection, CollectionSort>{
+        BookmarkSection.youtube: CollectionSort.manual,
+        BookmarkSection.chrome: CollectionSort.manual,
+      };
   final Map<BookmarkSection, String> _searchQueries = <BookmarkSection, String>{
     BookmarkSection.youtube: '',
     BookmarkSection.chrome: '',
@@ -61,19 +162,60 @@ class BookmarkProvider extends ChangeNotifier {
 
   final Set<String> _selectedItemIds = <String>{};
   final Set<String> _collapsedCollectionIds = <String>{};
-  int _localIdCounter = 0;
   bool _isSyncing = false;
-  String? _syncError;
+  int _workspaceGeneration = 0;
+  final _syncErrors = <BookmarkSection, String>{};
   List<YouTubeSubscription>? _demoSubscriptions;
 
+  int _workingRevision = 0;
+  int _collapsedRevision = 0;
+  int _focusRequestCounter = 0;
+  WorkspaceFocusRequest? _pendingFocusRequest;
+  String? _highlightedCollectionId;
+  String? _highlightedItemId;
+  final Map<BookmarkSection, _VisibleItemsCacheEntry> _visibleItemsCache =
+      <BookmarkSection, _VisibleItemsCacheEntry>{};
+  final Map<BookmarkSection, _StatsCacheEntry> _statsCache =
+      <BookmarkSection, _StatsCacheEntry>{};
+  final Map<BookmarkSection, _CleanupCacheEntry> _cleanupCache =
+      <BookmarkSection, _CleanupCacheEntry>{};
+  final Map<BookmarkSection, _RegularCollectionsCacheEntry>
+  _regularVisibleCollectionsCache =
+      <BookmarkSection, _RegularCollectionsCacheEntry>{};
+
+  WorkspaceIndex get _index => _draft.index;
+
+  void _markWorkingChanged() {
+    _workingRevision++;
+    _visibleItemsCache.clear();
+    _statsCache.clear();
+    _cleanupCache.clear();
+    _regularVisibleCollectionsCache.clear();
+  }
+
   bool get isSyncing => _isSyncing;
-  String? get syncError => _syncError;
+  String? get syncError => _syncErrors.values.lastOrNull;
+  String? syncErrorFor(BookmarkSection section) => _syncErrors[section];
   Set<String> get selectedItemIds => Set<String>.unmodifiable(_selectedItemIds);
+  Set<String> selectedItemIdsFor(BookmarkSection section) => {
+    if (_selectedItemIds.isNotEmpty)
+      for (final item in allItemsForSection(section))
+        if (_selectedItemIds.contains(item.id)) item.id,
+  };
+
+  WorkspaceFocusRequest? get pendingFocusRequest => _pendingFocusRequest;
+  String? get highlightedCollectionId => _highlightedCollectionId;
+  String? get highlightedItemId => _highlightedItemId;
+  List<BookmarkCollection> get committedCollections =>
+      _draft.committedCollections;
+  List<BookmarkItem> get committedItems => _draft.committedItems;
+  List<BookmarkCollection> get workingCollections => _draft.collections;
+  List<BookmarkItem> get workingItems => _draft.items;
 
   String? selectedCollectionId(BookmarkSection section) =>
       _selectedCollectionIds[section];
 
-  bool hasRealWatchLaterCollection() => _workingCollections.any(
+  bool hasRealWatchLaterCollection() => _draft.collections.any(
     (c) => c.section == BookmarkSection.youtube && c.isWatchLater,
   );
 
@@ -84,20 +226,20 @@ class BookmarkProvider extends ChangeNotifier {
   BookmarkSort sortMode(BookmarkSection section) =>
       _sortModes[section] ?? BookmarkSort.manual;
 
+  CollectionSort collectionSortMode(BookmarkSection section) =>
+      _collectionSortModes[section] ?? CollectionSort.manual;
+
+  bool canReorderCollections(
+    BookmarkSection section, {
+    bool isFiltering = false,
+  }) => !isFiltering && collectionSortMode(section) == CollectionSort.manual;
+
   String searchQuery(BookmarkSection section) => _searchQueries[section] ?? '';
 
-  WorkspaceDiff diffFor(BookmarkSection section) {
-    return _diffService.computeDiff(
-      section: section,
-      committedCollections: _committedCollections,
-      committedItems: _committedItems,
-      workingCollections: _workingCollections,
-      workingItems: _workingItems,
-    );
-  }
+  WorkspaceDiff diffFor(BookmarkSection section) => _draft.diffFor(section);
 
   bool hasPendingChangesFor(BookmarkSection section) =>
-      diffFor(section).isNotEmpty;
+      _draft.hasChanges(section);
 
   bool get hasAnyPendingChanges =>
       hasPendingChangesFor(BookmarkSection.youtube) ||
@@ -108,11 +250,10 @@ class BookmarkProvider extends ChangeNotifier {
     required List<BookmarkItem> items,
     String? originalChromeJson,
   }) {
-    _committedCollections = List<BookmarkCollection>.from(collections);
-    _committedItems = List<BookmarkItem>.from(items);
-    _workingCollections = List<BookmarkCollection>.from(collections);
-    _workingItems = List<BookmarkItem>.from(items);
-    _originalChromeJson = originalChromeJson;
+    _workspaceGeneration++;
+    _sync.reset();
+    _draft.reset(collections, items, originalChromeJson);
+    _isSyncing = false;
     _selectedCollectionIds[BookmarkSection.youtube] = null;
     _selectedCollectionIds[BookmarkSection.chrome] = null;
     _searchQueries[BookmarkSection.youtube] = '';
@@ -120,26 +261,16 @@ class BookmarkProvider extends ChangeNotifier {
     _selectedItemIds.clear();
     _collapsedCollectionIds.clear();
     _demoSubscriptions = null;
-    _syncError = null;
+    _syncErrors.clear();
+    _highlightedCollectionId = null;
+    _highlightedItemId = null;
+    _pendingFocusRequest = null;
+    _markWorkingChanged();
     notifyListeners();
   }
 
-  void clearWorkspace() {
-    _committedCollections = <BookmarkCollection>[];
-    _committedItems = <BookmarkItem>[];
-    _workingCollections = <BookmarkCollection>[];
-    _workingItems = <BookmarkItem>[];
-    _originalChromeJson = null;
-    _selectedCollectionIds[BookmarkSection.youtube] = null;
-    _selectedCollectionIds[BookmarkSection.chrome] = null;
-    _searchQueries[BookmarkSection.youtube] = '';
-    _searchQueries[BookmarkSection.chrome] = '';
-    _selectedItemIds.clear();
-    _collapsedCollectionIds.clear();
-    _demoSubscriptions = null;
-    _syncError = null;
-    notifyListeners();
-  }
+  void clearWorkspace() =>
+      loadInitialSnapshot(collections: const [], items: const []);
 
   void applyCapabilityResult(CapabilityProbeResult result) {
     loadInitialSnapshot(
@@ -150,87 +281,49 @@ class BookmarkProvider extends ChangeNotifier {
   }
 
   List<BookmarkCollection> collectionsFor(BookmarkSection section) {
-    final all = _workingCollections.where((c) => c.section == section).toList()
-      ..sort((a, b) => a.order.compareTo(b.order));
-    if (section != BookmarkSection.chrome) {
-      return all;
-    }
+    return _index.orderedCollectionsBySection[section] ??
+        const <BookmarkCollection>[];
+  }
 
-    // Order Chrome folders hierarchically so nested children appear beneath parents.
-    final ordered = <BookmarkCollection>[];
-    final visited = <String>{};
-    void visit(String? parentId) {
-      for (final col in all) {
-        if (col.parentId == parentId && visited.add(col.id)) {
-          ordered.add(col);
-          visit(col.id);
-        }
-      }
-    }
-
-    visit(null);
-    for (final orphan in all) {
-      if (visited.add(orphan.id)) {
-        ordered.add(orphan);
-      }
-    }
-    return ordered;
+  Map<String, String> collectionTitlesFor(BookmarkSection section) {
+    return _index.collectionTitlesBySection[section] ??
+        const <String, String>{};
   }
 
   int collectionDepth(BookmarkCollection collection) {
-    if (collection.section != BookmarkSection.chrome) return 0;
-    var depth = 0;
-    var currentParentId = collection.parentId;
-    final seen = <String>{collection.id};
-    while (currentParentId != null && depth < 6) {
-      if (!seen.add(currentParentId)) break;
-      final parent = _workingCollections
-          .where((c) => c.id == currentParentId)
-          .firstOrNull;
-      if (parent == null) break;
-      depth++;
-      currentParentId = parent.parentId;
-    }
-    return depth;
+    return _index.collectionDepthById[collection.id] ?? 0;
   }
 
   int itemCountForCollection(String collectionId) {
-    return _workingItems.where((i) => i.collectionId == collectionId).length;
+    return _index.directItemCountByCollectionId[collectionId] ?? 0;
   }
 
   bool isCollectionCollapsed(String collectionId) =>
       _collapsedCollectionIds.contains(collectionId);
 
   bool hasChildCollections(String collectionId) =>
-      _workingCollections.any((c) => c.parentId == collectionId);
+      _index.parentCollectionIds.contains(collectionId);
 
-  bool hasAnyExpandableCollections(BookmarkSection section) {
-    final sectionCols = _workingCollections
-        .where((c) => c.section == section)
-        .toList();
-    return sectionCols.any(
-      (col) => sectionCols.any((child) => child.parentId == col.id),
-    );
-  }
+  bool hasAnyExpandableCollections(BookmarkSection section) =>
+      _index.expandableSections.contains(section);
 
   bool areAllCollapsibleCollapsed(BookmarkSection section) {
-    final sectionCols = _workingCollections
-        .where((c) => c.section == section)
-        .toList();
-    final parents = sectionCols.where(
-      (col) => sectionCols.any((child) => child.parentId == col.id),
-    );
-    if (parents.isEmpty) return false;
-    return parents.every((col) => _collapsedCollectionIds.contains(col.id));
+    final ordered = collectionsFor(section);
+    var hasParent = false;
+    for (final col in ordered) {
+      if (_index.parentCollectionIds.contains(col.id)) {
+        hasParent = true;
+        if (!_collapsedCollectionIds.contains(col.id)) return false;
+      }
+    }
+    return hasParent;
   }
 
   List<BookmarkCollection> visibleCollectionsFor(BookmarkSection section) {
     final ordered = collectionsFor(section);
     if (_collapsedCollectionIds.isEmpty) return ordered;
 
-    final byId = <String, BookmarkCollection>{
-      for (final col in ordered) col.id: col,
-    };
+    final byId = _index.collectionById;
 
     bool hasCollapsedAncestor(BookmarkCollection col) {
       var parentId = col.parentId;
@@ -247,89 +340,257 @@ class BookmarkProvider extends ChangeNotifier {
   }
 
   List<BookmarkCollection> pinnedCollectionsFor(BookmarkSection section) {
-    final pinned = _workingCollections
-        .where((c) => c.section == section && c.isPinnedSystemCollection)
-        .toList();
-    pinned.sort((a, b) {
-      final aRank = a.isLikedVideos ? 0 : 1;
-      final bRank = b.isLikedVideos ? 0 : 1;
-      final rankCompare = aRank.compareTo(bRank);
-      return rankCompare != 0 ? rankCompare : a.order.compareTo(b.order);
-    });
-    return pinned;
+    return _index.pinnedCollectionsBySection[section] ??
+        const <BookmarkCollection>[];
   }
 
   List<BookmarkCollection> regularVisibleCollectionsFor(
     BookmarkSection section,
   ) {
-    return visibleCollectionsFor(section)
-        .where((c) => !c.isPinnedSystemCollection)
-        .toList();
+    final mode = collectionSortMode(section);
+    final cached = _regularVisibleCollectionsCache[section];
+    if (cached != null &&
+        cached.workingRevision == _workingRevision &&
+        cached.collapsedRevision == _collapsedRevision &&
+        cached.sortMode == mode) {
+      return cached.collections;
+    }
+
+    final sorted = _sortedCollectionsForMode(section, mode);
+    final byId = _index.collectionById;
+    final hasCollapsed = _collapsedCollectionIds.isNotEmpty;
+
+    bool hasCollapsedAncestor(BookmarkCollection col) {
+      if (!hasCollapsed) return false;
+      var parentId = col.parentId;
+      final seen = <String>{col.id};
+      while (parentId != null) {
+        if (!seen.add(parentId)) break;
+        if (_collapsedCollectionIds.contains(parentId)) return true;
+        parentId = byId[parentId]?.parentId;
+      }
+      return false;
+    }
+
+    final result = List<BookmarkCollection>.unmodifiable(
+      sorted.where(
+        (c) => !c.isPinnedSystemCollection && !hasCollapsedAncestor(c),
+      ),
+    );
+    _regularVisibleCollectionsCache[section] = _RegularCollectionsCacheEntry(
+      workingRevision: _workingRevision,
+      collapsedRevision: _collapsedRevision,
+      sortMode: mode,
+      collections: result,
+    );
+    return result;
   }
 
-  int subtreeItemCountForCollection(String collectionId) {
-    final descendants = <String>{collectionId};
-    var added = true;
-    while (added) {
-      added = false;
-      for (final col in _workingCollections) {
-        if (col.parentId != null &&
-            descendants.contains(col.parentId) &&
-            descendants.add(col.id)) {
-          added = true;
+  List<BookmarkCollection> filteredRegularCollectionsFor(
+    BookmarkSection section,
+    String rawQuery,
+  ) {
+    final query = rawQuery.trim().toLowerCase();
+    final mode = collectionSortMode(section);
+    final allRegular = _sortedCollectionsForMode(
+      section,
+      mode,
+    ).where((c) => !c.isPinnedSystemCollection).toList(growable: false);
+    if (query.isEmpty) return allRegular;
+
+    final byId = _index.collectionById;
+    final lowerTitles = _index.lowerTitleByCollectionId;
+    final lowerDescriptions = _index.lowerDescriptionByCollectionId;
+    final matchedIds = <String>{};
+
+    for (final col in allRegular) {
+      final title = lowerTitles[col.id] ?? col.title.toLowerCase();
+      final desc = lowerDescriptions[col.id] ?? col.description.toLowerCase();
+      if (!title.contains(query) && !desc.contains(query)) continue;
+      matchedIds.add(col.id);
+
+      var parentId = col.parentId;
+      final seen = <String>{col.id};
+      while (parentId != null) {
+        if (!seen.add(parentId)) break;
+        matchedIds.add(parentId);
+        parentId = byId[parentId]?.parentId;
+      }
+    }
+
+    return allRegular
+        .where((c) => matchedIds.contains(c.id))
+        .toList(growable: false);
+  }
+
+  List<BookmarkCollection> _sortedCollectionsForMode(
+    BookmarkSection section,
+    CollectionSort mode,
+  ) {
+    final base = collectionsFor(section);
+    if (mode == CollectionSort.manual || base.length < 2) {
+      return base;
+    }
+
+    final lowerTitles = _index.lowerTitleByCollectionId;
+    final subtreeCounts = _index.subtreeItemCountByCollectionId;
+    final subtreeLatestDates = _index.subtreeLatestDateByCollectionId;
+    final subtreeLatestPubs = _index.subtreeLatestPublishedByCollectionId;
+
+    int compareDates(DateTime? da, DateTime? db, {required bool newestFirst}) {
+      if (da == null && db == null) return 0;
+      if (da == null) return 1;
+      if (db == null) return -1;
+      return newestFirst ? db.compareTo(da) : da.compareTo(db);
+    }
+
+    int compareCols(BookmarkCollection a, BookmarkCollection b) {
+      final ta = lowerTitles[a.id] ?? a.title.toLowerCase();
+      final tb = lowerTitles[b.id] ?? b.title.toLowerCase();
+      switch (mode) {
+        case CollectionSort.manual:
+          return a.order.compareTo(b.order);
+        case CollectionSort.titleAsc:
+          final cmp = ta.compareTo(tb);
+          return cmp != 0 ? cmp : a.order.compareTo(b.order);
+        case CollectionSort.titleDesc:
+          final cmp = tb.compareTo(ta);
+          return cmp != 0 ? cmp : a.order.compareTo(b.order);
+        case CollectionSort.latestItemDesc:
+          final cmp = compareDates(
+            subtreeLatestDates[a.id],
+            subtreeLatestDates[b.id],
+            newestFirst: true,
+          );
+          return cmp != 0 ? cmp : ta.compareTo(tb);
+        case CollectionSort.latestItemAsc:
+          final cmp = compareDates(
+            subtreeLatestDates[a.id],
+            subtreeLatestDates[b.id],
+            newestFirst: false,
+          );
+          return cmp != 0 ? cmp : ta.compareTo(tb);
+        case CollectionSort.latestPublishedDesc:
+          final cmp = compareDates(
+            subtreeLatestPubs[a.id],
+            subtreeLatestPubs[b.id],
+            newestFirst: true,
+          );
+          return cmp != 0 ? cmp : ta.compareTo(tb);
+        case CollectionSort.itemCountDesc:
+          final ca = subtreeCounts[a.id] ?? 0;
+          final cb = subtreeCounts[b.id] ?? 0;
+          final cmp = cb.compareTo(ca);
+          return cmp != 0 ? cmp : ta.compareTo(tb);
+        case CollectionSort.itemCountAsc:
+          final ca = subtreeCounts[a.id] ?? 0;
+          final cb = subtreeCounts[b.id] ?? 0;
+          final cmp = ca.compareTo(cb);
+          return cmp != 0 ? cmp : ta.compareTo(tb);
+        case CollectionSort.createdDesc:
+          final cmp = b.createdAt.compareTo(a.createdAt);
+          return cmp != 0 ? cmp : ta.compareTo(tb);
+        case CollectionSort.createdAsc:
+          final cmp = a.createdAt.compareTo(b.createdAt);
+          return cmp != 0 ? cmp : ta.compareTo(tb);
+      }
+    }
+
+    if (section != BookmarkSection.chrome) {
+      return List<BookmarkCollection>.from(base)..sort(compareCols);
+    }
+
+    // Preserve Chrome folder hierarchy while sorting siblings at each tree level.
+    final byParent = <String?, List<BookmarkCollection>>{};
+    for (final col in base) {
+      (byParent[col.parentId] ??= <BookmarkCollection>[]).add(col);
+    }
+    for (final siblings in byParent.values) {
+      if (siblings.length > 1) {
+        siblings.sort(compareCols);
+      }
+    }
+
+    final ordered = <BookmarkCollection>[];
+    final visited = <String>{};
+    void visit(String? parentId) {
+      final children = byParent[parentId];
+      if (children == null) return;
+      for (final col in children) {
+        if (visited.add(col.id)) {
+          ordered.add(col);
+          visit(col.id);
         }
       }
     }
-    return _workingItems
-        .where((i) => descendants.contains(i.collectionId))
-        .length;
+
+    visit(null);
+    final orphans = base.where((c) => !visited.contains(c.id)).toList()
+      ..sort(compareCols);
+    for (final orphan in orphans) {
+      if (visited.add(orphan.id)) {
+        ordered.add(orphan);
+        visit(orphan.id);
+      }
+    }
+    return ordered;
+  }
+
+  int subtreeItemCountForCollection(String collectionId) {
+    return _index.subtreeItemCountByCollectionId[collectionId] ?? 0;
   }
 
   void toggleCollectionCollapsed(String collectionId) {
     if (!_collapsedCollectionIds.add(collectionId)) {
       _collapsedCollectionIds.remove(collectionId);
     }
+    _collapsedRevision++;
     notifyListeners();
   }
 
   void collapseAllCollections(BookmarkSection section) {
-    final sectionCols = _workingCollections
-        .where((c) => c.section == section)
-        .toList();
-    for (final col in sectionCols) {
-      if (sectionCols.any((child) => child.parentId == col.id)) {
-        _collapsedCollectionIds.add(col.id);
+    final parentIds = _index.parentCollectionIds;
+    var changed = false;
+    for (final col in collectionsFor(section)) {
+      if (parentIds.contains(col.id) && _collapsedCollectionIds.add(col.id)) {
+        changed = true;
       }
     }
+    if (!changed) return;
+    _collapsedRevision++;
     notifyListeners();
   }
 
   void expandAllCollections(BookmarkSection section) {
-    final sectionIds = _workingCollections
-        .where((c) => c.section == section)
-        .map((c) => c.id)
-        .toSet();
-    _collapsedCollectionIds.removeAll(sectionIds);
+    var changed = false;
+    for (final col in collectionsFor(section)) {
+      if (_collapsedCollectionIds.remove(col.id)) {
+        changed = true;
+      }
+    }
+    if (!changed) return;
+    _collapsedRevision++;
     notifyListeners();
   }
 
   DateTime? latestDateForCollection(String collectionId) {
-    DateTime? latest;
-    for (final item in _workingItems) {
-      if (item.collectionId != collectionId) continue;
-      if (latest == null || item.addedAt.isAfter(latest)) {
-        latest = item.addedAt;
-      }
-    }
-    return latest;
+    return _index.latestDateByCollectionId[collectionId];
+  }
+
+  DateTime? subtreeLatestDateForCollection(String collectionId) {
+    return _index.subtreeLatestDateByCollectionId[collectionId];
+  }
+
+  DateTime? subtreeLatestPublishedForCollection(String collectionId) {
+    return _index.subtreeLatestPublishedByCollectionId[collectionId];
   }
 
   int totalItemsForSection(BookmarkSection section) {
-    return _workingItems.where((i) => i.section == section).length;
+    return _index.totalItemsBySection[section] ?? 0;
   }
 
   List<BookmarkItem> allItemsForSection(BookmarkSection section) {
-    return _workingItems.where((i) => i.section == section).toList();
+    return _index.itemsBySection[section] ?? const <BookmarkItem>[];
   }
 
   List<BookmarkItem> visibleItems(BookmarkSection section) {
@@ -337,57 +598,110 @@ class BookmarkProvider extends ChangeNotifier {
     final query = (_searchQueries[section] ?? '').trim().toLowerCase();
     final sort = sortMode(section);
 
-    final filtered = _workingItems.where((item) {
-      if (item.section != section) return false;
-      if (selectedCol != null && item.collectionId != selectedCol) {
-        return false;
-      }
-      if (query.isEmpty) return true;
-      return item.title.toLowerCase().contains(query) ||
-          item.url.toLowerCase().contains(query) ||
-          item.subtitle.toLowerCase().contains(query) ||
-          item.notes.toLowerCase().contains(query) ||
-          item.tags.any((t) => t.toLowerCase().contains(query));
-    }).toList();
+    final cached = _visibleItemsCache[section];
+    if (cached != null &&
+        cached.workingRevision == _workingRevision &&
+        cached.selectedCollectionId == selectedCol &&
+        cached.query == query &&
+        cached.sortMode == sort) {
+      return cached.items;
+    }
 
-    filtered.sort((a, b) {
+    final source = selectedCol != null
+        ? (_index.itemsByCollectionId[selectedCol] ?? const <BookmarkItem>[])
+        : (_index.itemsBySection[section] ?? const <BookmarkItem>[]);
+
+    final List<BookmarkItem> filtered;
+    if (query.isEmpty) {
+      filtered = selectedCol != null
+          ? List<BookmarkItem>.from(source)
+          : source.where((i) => i.section == section).toList();
+    } else {
+      filtered = <BookmarkItem>[];
+      for (final item in source) {
+        if (item.section != section) continue;
+        final matches =
+            item.title.toLowerCase().contains(query) ||
+            item.url.toLowerCase().contains(query) ||
+            item.subtitle.toLowerCase().contains(query) ||
+            item.notes.toLowerCase().contains(query) ||
+            item.tags.any((t) => t.toLowerCase().contains(query));
+        if (matches) {
+          filtered.add(item);
+        }
+      }
+    }
+
+    if (filtered.length > 1) {
       switch (sort) {
         case BookmarkSort.manual:
-          final colCompare = a.collectionId.compareTo(b.collectionId);
-          if (selectedCol == null && colCompare != 0) {
-            return colCompare;
-          }
-          return a.order.compareTo(b.order);
+          filtered.sort((a, b) {
+            if (selectedCol == null) {
+              final colCompare = a.collectionId.compareTo(b.collectionId);
+              if (colCompare != 0) return colCompare;
+            }
+            return a.order.compareTo(b.order);
+          });
         case BookmarkSort.dateAddedDesc:
-          return b.addedAt.compareTo(a.addedAt);
+          filtered.sort((a, b) => b.addedAt.compareTo(a.addedAt));
         case BookmarkSort.dateAddedAsc:
-          return a.addedAt.compareTo(b.addedAt);
+          filtered.sort((a, b) => a.addedAt.compareTo(b.addedAt));
         case BookmarkSort.dateUpdatedDesc:
-          return b.updatedAt.compareTo(a.updatedAt);
+          filtered.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
         case BookmarkSort.titleAsc:
-          return a.title.toLowerCase().compareTo(b.title.toLowerCase());
         case BookmarkSort.titleDesc:
-          return b.title.toLowerCase().compareTo(a.title.toLowerCase());
+          final lowerTitles = <String, String>{
+            for (final item in filtered) item.id: item.title.toLowerCase(),
+          };
+          final asc = sort == BookmarkSort.titleAsc;
+          filtered.sort((a, b) {
+            final ta = lowerTitles[a.id]!;
+            final tb = lowerTitles[b.id]!;
+            return asc ? ta.compareTo(tb) : tb.compareTo(ta);
+          });
         case BookmarkSort.sourceAsc:
-          final subCmp = a.subtitle.toLowerCase().compareTo(
-            b.subtitle.toLowerCase(),
-          );
-          return subCmp != 0
-              ? subCmp
-              : a.title.toLowerCase().compareTo(b.title.toLowerCase());
+          final lowerTitles = <String, String>{
+            for (final item in filtered) item.id: item.title.toLowerCase(),
+          };
+          final lowerSubs = <String, String>{
+            for (final item in filtered) item.id: item.subtitle.toLowerCase(),
+          };
+          filtered.sort((a, b) {
+            final subCmp = lowerSubs[a.id]!.compareTo(lowerSubs[b.id]!);
+            return subCmp != 0
+                ? subCmp
+                : lowerTitles[a.id]!.compareTo(lowerTitles[b.id]!);
+          });
       }
-    });
+    }
 
-    return filtered;
+    final result = List<BookmarkItem>.unmodifiable(filtered);
+    _visibleItemsCache[section] = _VisibleItemsCacheEntry(
+      workingRevision: _workingRevision,
+      selectedCollectionId: selectedCol,
+      query: query,
+      sortMode: sort,
+      items: result,
+    );
+    return result;
   }
 
   WorkspaceStats statsFor(BookmarkSection section) {
-    final sectionCollections = _workingCollections
-        .where((c) => c.section == section)
-        .toList();
-    final sectionItems = _workingItems
-        .where((i) => i.section == section)
-        .toList();
+    final selectedCol = _selectedCollectionIds[section];
+    final query = (_searchQueries[section] ?? '').trim().toLowerCase();
+    final sort = sortMode(section);
+
+    final cached = _statsCache[section];
+    if (cached != null &&
+        cached.workingRevision == _workingRevision &&
+        cached.selectedCollectionId == selectedCol &&
+        cached.query == query &&
+        cached.sortMode == sort) {
+      return cached.stats;
+    }
+
+    final sectionCollections = collectionsFor(section);
+    final sectionItems = allItemsForSection(section);
     final visible = visibleItems(section);
 
     DateTime? oldest;
@@ -402,13 +716,21 @@ class BookmarkProvider extends ChangeNotifier {
       }
     }
 
-    return WorkspaceStats(
+    final stats = WorkspaceStats(
       collectionCount: sectionCollections.length,
       totalItemCount: sectionItems.length,
       visibleItemCount: visible.length,
       oldestDate: oldest,
       newestDate: newest,
     );
+    _statsCache[section] = _StatsCacheEntry(
+      workingRevision: _workingRevision,
+      selectedCollectionId: selectedCol,
+      query: query,
+      sortMode: sort,
+      stats: stats,
+    );
+    return stats;
   }
 
   bool canReorderItems(BookmarkSection section) {
@@ -420,12 +742,10 @@ class BookmarkProvider extends ChangeNotifier {
         (_searchQueries[section] ?? '').trim().isEmpty;
   }
 
-  void selectCollection(BookmarkSection section, String? collectionId) {
+  bool _revealAncestors(String? collectionId) {
     var revealed = false;
     if (collectionId != null) {
-      final byId = <String, BookmarkCollection>{
-        for (final c in _workingCollections) c.id: c,
-      };
+      final byId = _index.collectionById;
       var parentId = byId[collectionId]?.parentId;
       final seen = <String>{collectionId};
       while (parentId != null) {
@@ -436,15 +756,65 @@ class BookmarkProvider extends ChangeNotifier {
         parentId = byId[parentId]?.parentId;
       }
     }
-    if (_selectedCollectionIds[section] == collectionId && !revealed) return;
+    if (revealed) _collapsedRevision++;
+    return revealed;
+  }
+
+  void selectCollection(BookmarkSection section, String? collectionId) {
+    final revealed = _revealAncestors(collectionId);
+    if (_selectedCollectionIds[section] == collectionId &&
+        !revealed &&
+        _highlightedCollectionId == null &&
+        _highlightedItemId == null) {
+      return;
+    }
     _selectedCollectionIds[section] = collectionId;
     _selectedItemIds.clear();
+    _highlightedCollectionId = null;
+    _highlightedItemId = null;
+    notifyListeners();
+  }
+
+  void focusFromGraph({
+    required BookmarkSection section,
+    String? collectionId,
+    String? itemId,
+  }) {
+    _revealAncestors(collectionId);
+    _selectedCollectionIds[section] = collectionId;
+    _searchQueries[section] = '';
+    _highlightedCollectionId = collectionId;
+    _highlightedItemId = itemId;
+    _selectedItemIds.clear();
+    if (itemId != null && _draft.items.any((i) => i.id == itemId)) {
+      _selectedItemIds.add(itemId);
+    }
+    _pendingFocusRequest = WorkspaceFocusRequest(
+      id: ++_focusRequestCounter,
+      section: section,
+      collectionId: collectionId,
+      itemId: itemId,
+    );
     notifyListeners();
   }
 
   void setSortMode(BookmarkSection section, BookmarkSort mode) {
     if (_sortModes[section] == mode) return;
     _sortModes[section] = mode;
+    notifyListeners();
+  }
+
+  void setCollectionSortMode(BookmarkSection section, CollectionSort mode) {
+    if (_collectionSortModes[section] == mode) return;
+    _collectionSortModes[section] = mode;
+    notifyListeners();
+  }
+
+  void applyCurrentCollectionSortAsManualOrder(BookmarkSection section) {
+    final mode = collectionSortMode(section);
+    _collections.applyOrder(_sortedCollectionsForMode(section, mode));
+    _collectionSortModes[section] = CollectionSort.manual;
+    _markWorkingChanged();
     notifyListeners();
   }
 
@@ -469,8 +839,9 @@ class BookmarkProvider extends ChangeNotifier {
   }
 
   void clearSelection() {
-    if (_selectedItemIds.isEmpty) return;
+    if (_selectedItemIds.isEmpty && _highlightedItemId == null) return;
     _selectedItemIds.clear();
+    _highlightedItemId = null;
     notifyListeners();
   }
 
@@ -482,33 +853,23 @@ class BookmarkProvider extends ChangeNotifier {
     String description = '',
     String? parentId,
   }) {
-    final now = DateTime.now().toUtc();
-    final existing = _workingCollections
-        .where((c) => c.section == section)
-        .toList();
-    final nextOrder = existing.isEmpty
-        ? 0
-        : existing.map((c) => c.order).reduce((a, b) => a > b ? a : b) + 1;
-
-    final created = BookmarkCollection(
-      id: 'col_${section.name}_${now.microsecondsSinceEpoch}_${++_localIdCounter}',
+    final created = _collections.createCollection(
       section: section,
-      parentId: section == BookmarkSection.chrome ? parentId : null,
-      title: title.trim(),
-      description: description.trim(),
-      order: nextOrder,
-      createdAt: now,
-      updatedAt: now,
+      title: title,
+      description: description,
+      parentId: parentId,
     );
-
-    _workingCollections = <BookmarkCollection>[..._workingCollections, created];
     if (created.parentId != null) {
       _collapsedCollectionIds.remove(created.parentId);
     }
     _selectedCollectionIds[section] = created.id;
+    _markWorkingChanged();
     notifyListeners();
     return created;
   }
+
+  List<BookmarkCollection> validParentsFor(BookmarkCollection collection) =>
+      _collections.validParentsFor(collection);
 
   void updateCollection({
     required String collectionId,
@@ -517,91 +878,38 @@ class BookmarkProvider extends ChangeNotifier {
     String? parentId,
     bool updateParentId = false,
   }) {
-    final now = DateTime.now().toUtc();
-    _workingCollections = _workingCollections.map((c) {
-      if (c.id != collectionId) return c;
-      return c.copyWith(
-        title: title.trim(),
-        description: description?.trim() ?? c.description,
-        parentId: updateParentId && c.section == BookmarkSection.chrome
-            ? (parentId == collectionId ? c.parentId : parentId)
-            : c.parentId,
-        clearParentId:
-            updateParentId &&
-            parentId == null &&
-            c.section == BookmarkSection.chrome,
-        updatedAt: now,
-      );
-    }).toList();
+    _collections.updateCollection(
+      collectionId: collectionId,
+      title: title,
+      description: description,
+      parentId: parentId,
+      updateParentId: updateParentId,
+    );
+    _markWorkingChanged();
     notifyListeners();
   }
 
   void deleteCollection(String collectionId) {
-    final target = _workingCollections
-        .where((c) => c.id == collectionId)
-        .firstOrNull;
-    if (target == null) return;
-
-    final toRemove = <String>{collectionId};
-    var added = true;
-    while (added) {
-      added = false;
-      for (final col in _workingCollections) {
-        if (col.parentId != null &&
-            toRemove.contains(col.parentId) &&
-            toRemove.add(col.id)) {
-          added = true;
-        }
-      }
-    }
-
-    _workingCollections = _workingCollections
-        .where((c) => !toRemove.contains(c.id))
-        .toList();
-    final removedItemIds = _workingItems
-        .where((i) => toRemove.contains(i.collectionId))
-        .map((i) => i.id)
-        .toSet();
-    _workingItems = _workingItems
-        .where((i) => !toRemove.contains(i.collectionId))
-        .toList();
-    _selectedItemIds.removeAll(removedItemIds);
-    _collapsedCollectionIds.removeAll(toRemove);
-
-    if (toRemove.contains(_selectedCollectionIds[target.section])) {
-      _selectedCollectionIds[target.section] = null;
-    }
-    _normalizeCollectionOrders(target.section);
+    final removed = _collections.deleteCollection(collectionId);
+    if (removed.isEmpty) return;
+    _collapsedCollectionIds.removeAll(removed);
+    _selectedItemIds.retainAll(_draft.items.map((i) => i.id));
+    _selectedCollectionIds.updateAll(
+      (_, id) => removed.contains(id) ? null : id,
+    );
+    _markWorkingChanged();
     notifyListeners();
   }
 
   void reorderCollections(BookmarkSection section, int oldIndex, int newIndex) {
-    final visible = regularVisibleCollectionsFor(section);
-    if (oldIndex < 0 ||
-        oldIndex >= visible.length ||
-        newIndex < 0 ||
-        newIndex >= visible.length ||
-        oldIndex == newIndex) {
-      return;
-    }
-
-    final list = collectionsFor(section);
-    final moved = visible[oldIndex];
-    final targetAnchor = visible[newIndex];
-    final fullOldIndex = list.indexWhere((c) => c.id == moved.id);
-    final fullNewIndex = list.indexWhere((c) => c.id == targetAnchor.id);
-    if (fullOldIndex < 0 || fullNewIndex < 0) return;
-
-    list.removeAt(fullOldIndex);
-    list.insert(fullNewIndex, moved);
-
-    final orderMap = <String, int>{
-      for (var i = 0; i < list.length; i++) list[i].id: i,
-    };
-    _workingCollections = _workingCollections.map((c) {
-      final order = orderMap[c.id];
-      return order == null ? c : c.copyWith(order: order);
-    }).toList();
+    if (collectionSortMode(section) != CollectionSort.manual) return;
+    _collections.reorderCollections(
+      section,
+      regularVisibleCollectionsFor(section),
+      oldIndex,
+      newIndex,
+    );
+    _markWorkingChanged();
     notifyListeners();
   }
 
@@ -630,15 +938,10 @@ class BookmarkProvider extends ChangeNotifier {
               ? 'YouTube'
               : UrlUtils.extractHost(normalizedUrl));
 
-    final inCollection = _workingItems
-        .where((i) => i.collectionId == collectionId)
-        .toList();
-    final nextOrder = inCollection.isEmpty
-        ? 0
-        : inCollection.map((i) => i.order).reduce((a, b) => a > b ? a : b) + 1;
+    final nextOrder = _draft.nextItemOrder(collectionId);
 
     final item = BookmarkItem(
-      id: 'item_${section.name}_${now.microsecondsSinceEpoch}_${++_localIdCounter}',
+      id: 'item_${section.name}_${now.microsecondsSinceEpoch}_${_draft.nextLocalId()}',
       section: section,
       collectionId: collectionId,
       title: title.trim(),
@@ -652,7 +955,8 @@ class BookmarkProvider extends ChangeNotifier {
       updatedAt: now,
     );
 
-    _workingItems = <BookmarkItem>[..._workingItems, item];
+    _draft.items = <BookmarkItem>[..._draft.items, item];
+    _markWorkingChanged();
     notifyListeners();
     return item;
   }
@@ -670,24 +974,32 @@ class BookmarkProvider extends ChangeNotifier {
   }) {
     final now = DateTime.now().toUtc();
     final normalizedUrl = UrlUtils.normalizeUrl(url);
-    _workingItems = _workingItems.map((item) {
+    String? previousCollection;
+    _draft.items = _draft.items.map((item) {
       if (item.id != itemId) return item;
       final moved = item.collectionId != collectionId;
-      final newOrder = moved
-          ? _nextItemOrderInCollection(collectionId)
-          : item.order;
+      if (moved) previousCollection = item.collectionId;
+      final newOrder = moved ? _draft.nextItemOrder(collectionId) : item.order;
       final videoId = item.section == BookmarkSection.youtube
           ? UrlUtils.extractYouTubeVideoId(normalizedUrl)
           : null;
+      final changedVideo =
+          videoId != null &&
+          videoId != UrlUtils.extractYouTubeVideoId(item.url);
+      var thumbnail = thumbnailUrl ?? item.thumbnailUrl;
+      if (videoId != null &&
+          (thumbnail == null ||
+              (changedVideo && thumbnail == item.thumbnailUrl))) {
+        thumbnail = UrlUtils.youtubeThumbnailUrl(videoId);
+      }
       return item.copyWith(
         collectionId: collectionId,
         title: title.trim(),
         url: normalizedUrl,
         subtitle: subtitle?.trim() ?? item.subtitle,
-        thumbnailUrl:
-            thumbnailUrl ??
-            item.thumbnailUrl ??
-            (videoId != null ? UrlUtils.youtubeThumbnailUrl(videoId) : null),
+        thumbnailUrl: thumbnail,
+        clearPublishedAt: changedVideo,
+        clearDurationSeconds: changedVideo,
         notes: notes?.trim() ?? item.notes,
         tags: tags ?? item.tags,
         addedAt: (addedAt ?? item.addedAt).toUtc(),
@@ -695,6 +1007,10 @@ class BookmarkProvider extends ChangeNotifier {
         order: newOrder,
       );
     }).toList();
+    if (previousCollection != null) {
+      _draft.normalizeItemOrders(previousCollection!);
+    }
+    _markWorkingChanged();
     notifyListeners();
   }
 
@@ -702,23 +1018,23 @@ class BookmarkProvider extends ChangeNotifier {
     final idSet = ids.toSet();
     if (idSet.isEmpty) return;
 
-    final affectedCols = _workingItems
+    final affectedCols = _draft.items
         .where((i) => idSet.contains(i.id))
         .map((i) => i.collectionId)
         .toSet();
-    _workingItems = _workingItems.where((i) => !idSet.contains(i.id)).toList();
+    _draft.items = _draft.items.where((i) => !idSet.contains(i.id)).toList();
     _selectedItemIds.removeAll(idSet);
     for (final colId in affectedCols) {
-      _normalizeItemOrders(colId);
+      _draft.normalizeItemOrders(colId);
     }
+    _markWorkingChanged();
     notifyListeners();
   }
 
   void reorderItems(BookmarkSection section, int oldIndex, int newIndex) {
-    final collectionId = _selectedCollectionIds[section];
-    if (collectionId == null) return;
+    if (!canReorderItems(section)) return;
 
-    final list = visibleItems(section);
+    final list = List<BookmarkItem>.from(visibleItems(section));
     if (oldIndex < 0 ||
         oldIndex >= list.length ||
         newIndex < 0 ||
@@ -733,46 +1049,34 @@ class BookmarkProvider extends ChangeNotifier {
     final orderMap = <String, int>{
       for (var i = 0; i < list.length; i++) list[i].id: i,
     };
-    final now = DateTime.now().toUtc();
-    _workingItems = _workingItems.map((item) {
-      final order = orderMap[item.id];
-      return order == null ? item : item.copyWith(order: order, updatedAt: now);
-    }).toList();
-    notifyListeners();
+    _applyItemOrder(section, orderMap);
   }
 
   void applyCurrentSortAsManualOrder(BookmarkSection section) {
-    final selectedCol = _selectedCollectionIds[section];
-    final currentVisible = visibleItems(section);
-    final now = DateTime.now().toUtc();
-
-    if (selectedCol != null) {
-      final orderMap = <String, int>{
-        for (var i = 0; i < currentVisible.length; i++) currentVisible[i].id: i,
-      };
-      _workingItems = _workingItems.map((item) {
-        final newOrder = orderMap[item.id];
-        return newOrder == null
-            ? item
-            : item.copyWith(order: newOrder, updatedAt: now);
-      }).toList();
-    } else {
-      final grouped = <String, int>{};
-      final orderMap = <String, int>{};
-      for (final item in currentVisible) {
-        final idx = grouped[item.collectionId] ?? 0;
-        orderMap[item.id] = idx;
-        grouped[item.collectionId] = idx + 1;
-      }
-      _workingItems = _workingItems.map((item) {
-        final newOrder = orderMap[item.id];
-        return newOrder == null
-            ? item
-            : item.copyWith(order: newOrder, updatedAt: now);
-      }).toList();
+    if (searchQuery(section).trim().isNotEmpty) return;
+    final nextOrder = <String, int>{};
+    final orderByItemId = <String, int>{};
+    for (final item in visibleItems(section)) {
+      final order = nextOrder[item.collectionId] ?? 0;
+      orderByItemId[item.id] = order;
+      nextOrder[item.collectionId] = order + 1;
     }
+    _applyItemOrder(section, orderByItemId);
+  }
 
+  void _applyItemOrder(
+    BookmarkSection section,
+    Map<String, int> orderByItemId,
+  ) {
+    final now = DateTime.now().toUtc();
+    _draft.items = _draft.items.map((item) {
+      final order = orderByItemId[item.id];
+      return order == null || order == item.order
+          ? item
+          : item.copyWith(order: order, updatedAt: now);
+    }).toList();
     _sortModes[section] = BookmarkSort.manual;
+    _markWorkingChanged();
     notifyListeners();
   }
 
@@ -780,16 +1084,16 @@ class BookmarkProvider extends ChangeNotifier {
     final idSet = itemIds.toSet();
     if (idSet.isEmpty) return;
 
-    final targetCol = _workingCollections
+    final targetCol = _draft.collections
         .where((c) => c.id == targetCollectionId)
         .firstOrNull;
     if (targetCol == null) return;
 
     final now = DateTime.now().toUtc();
-    var nextOrder = _nextItemOrderInCollection(targetCollectionId);
+    var nextOrder = _draft.nextItemOrder(targetCollectionId);
     final sourceCols = <String>{};
 
-    _workingItems = _workingItems.map((item) {
+    _draft.items = _draft.items.map((item) {
       if (!idSet.contains(item.id) ||
           item.section != targetCol.section ||
           item.collectionId == targetCollectionId) {
@@ -804,23 +1108,37 @@ class BookmarkProvider extends ChangeNotifier {
     }).toList();
 
     for (final colId in sourceCols) {
-      _normalizeItemOrders(colId);
+      _draft.normalizeItemOrders(colId);
     }
     _selectedItemIds.removeAll(idSet);
+    _markWorkingChanged();
     notifyListeners();
   }
 
   CleanupAnalysis analyzeCleanup(BookmarkSection section) {
-    return _cleanupService.analyze(
+    final selectedCol = _selectedCollectionIds[section];
+    final cached = _cleanupCache[section];
+    if (cached != null &&
+        cached.workingRevision == _workingRevision &&
+        cached.selectedCollectionId == selectedCol) {
+      return cached.analysis;
+    }
+    final analysis = _cleanupService.analyze(
       section: section,
-      collections: _workingCollections,
-      items: _workingItems,
-      selectedCollectionId: _selectedCollectionIds[section],
+      collections: _draft.collections,
+      items: _draft.items,
+      selectedCollectionId: selectedCol,
     );
+    _cleanupCache[section] = _CleanupCacheEntry(
+      workingRevision: _workingRevision,
+      selectedCollectionId: selectedCol,
+      analysis: analysis,
+    );
+    return analysis;
   }
 
   void selectItemsByIds(Iterable<String> itemIds) {
-    final existing = _workingItems.map((i) => i.id).toSet();
+    final existing = _draft.items.map((i) => i.id).toSet();
     _selectedItemIds
       ..clear()
       ..addAll(itemIds.where(existing.contains));
@@ -847,91 +1165,37 @@ class BookmarkProvider extends ChangeNotifier {
       case CleanupActionId.removeEmptyCollections:
         final removeIds = analysis.emptyCollectionIds.toSet();
         if (removeIds.isEmpty) return 0;
-        _workingCollections = _workingCollections
+        _draft.collections = _draft.collections
             .where((c) => !removeIds.contains(c.id))
             .toList();
         _collapsedCollectionIds.removeAll(removeIds);
         if (removeIds.contains(_selectedCollectionIds[section])) {
           _selectedCollectionIds[section] = null;
         }
-        _normalizeCollectionOrders(section);
+        _collections.normalizeOrders(section);
+        _markWorkingChanged();
         notifyListeners();
         return removeIds.length;
 
       case CleanupActionId.mergeDuplicateCollections:
         if (analysis.duplicateCollectionGroups.isEmpty) return 0;
-        final dupToKeep = <String, String>{};
-        analysis.duplicateCollectionGroups.forEach((keepId, dupIds) {
-          for (final dupId in dupIds) {
-            dupToKeep[dupId] = keepId;
-          }
-        });
-
-        // Re-parent any child folders under merged collections to the kept folder.
-        _workingCollections = _workingCollections
-            .where((c) => !dupToKeep.containsKey(c.id))
-            .map((c) {
-              final nextParent = c.parentId != null
-                  ? (dupToKeep[c.parentId!] ?? c.parentId)
-                  : null;
-              return nextParent == c.parentId
-                  ? c
-                  : c.copyWith(parentId: nextParent, updatedAt: now);
-            })
-            .toList();
-
-        // Keep canonical items in each target folder and drop duplicates moved in.
-        final seenKeysByTarget = <String, Set<String>>{};
-        final nextOrderByTarget = <String, int>{};
-        for (final keepId in analysis.duplicateCollectionGroups.keys) {
-          final existingInKeep = _workingItems
-              .where((i) => i.collectionId == keepId)
-              .toList();
-          seenKeysByTarget[keepId] = existingInKeep
-              .map(WorkspaceCleanupService.canonicalDedupeKey)
-              .toSet();
-          nextOrderByTarget[keepId] = _nextItemOrderInCollection(keepId);
-        }
-
-        final updatedItems = <BookmarkItem>[];
-        for (final item in _workingItems) {
-          final targetKeepId = dupToKeep[item.collectionId];
-          if (targetKeepId == null) {
-            updatedItems.add(item);
-            continue;
-          }
-          final seenKeys = seenKeysByTarget[targetKeepId]!;
-          final dedupeKey = WorkspaceCleanupService.canonicalDedupeKey(item);
-          if (!seenKeys.add(dedupeKey)) {
-            _selectedItemIds.remove(item.id);
-            continue;
-          }
-          final nextOrder = nextOrderByTarget[targetKeepId]!;
-          nextOrderByTarget[targetKeepId] = nextOrder + 1;
-          updatedItems.add(
-            item.copyWith(
-              collectionId: targetKeepId,
-              order: nextOrder,
-              updatedAt: now,
-            ),
-          );
-        }
-        _workingItems = updatedItems;
+        final dupToKeep = _collections.mergeDuplicates(
+          section,
+          analysis.duplicateCollectionGroups,
+        );
+        _selectedItemIds.retainAll(_draft.items.map((i) => i.id));
         _collapsedCollectionIds.removeAll(dupToKeep.keys);
         final selected = _selectedCollectionIds[section];
         if (selected != null && dupToKeep.containsKey(selected)) {
           _selectedCollectionIds[section] = dupToKeep[selected];
         }
-        _normalizeCollectionOrders(section);
-        for (final keepId in analysis.duplicateCollectionGroups.keys) {
-          _normalizeItemOrders(keepId);
-        }
+        _markWorkingChanged();
         notifyListeners();
         return dupToKeep.length;
 
       case CleanupActionId.cleanTrackingUrls:
         if (analysis.cleanableUrls.isEmpty) return 0;
-        _workingItems = _workingItems.map((item) {
+        _draft.items = _draft.items.map((item) {
           final cleaned = analysis.cleanableUrls[item.id];
           if (cleaned == null) return item;
           var nextSubtitle = item.subtitle;
@@ -947,60 +1211,26 @@ class BookmarkProvider extends ChangeNotifier {
             updatedAt: now,
           );
         }).toList();
+        _markWorkingChanged();
         notifyListeners();
         return analysis.cleanableUrls.length;
 
       case CleanupActionId.upgradeHttpToHttps:
         if (analysis.upgradableHttpUrls.isEmpty) return 0;
-        _workingItems = _workingItems.map((item) {
+        _draft.items = _draft.items.map((item) {
           final upgraded = analysis.upgradableHttpUrls[item.id];
           if (upgraded == null) return item;
           return item.copyWith(url: upgraded, updatedAt: now);
         }).toList();
+        _markWorkingChanged();
         notifyListeners();
         return analysis.upgradableHttpUrls.length;
 
       case CleanupActionId.sortBySourceAndLock:
-        if (analysis.sortableItemCount == 0) return 0;
-        final selectedCol = _selectedCollectionIds[section];
-        final targetCols = collectionsFor(section)
-            .where((c) => selectedCol == null || c.id == selectedCol)
-            .toList();
-        final orderMap = <String, int>{};
-        var affected = 0;
-
-        for (final col in targetCols) {
-          final colItems =
-              _workingItems.where((i) => i.collectionId == col.id).toList()
-                ..sort((a, b) => a.order.compareTo(b.order));
-          if (colItems.length < 2) continue;
-          final sorted = WorkspaceCleanupService.sortedCollectionItems(
-            colItems,
-            section: section,
-          );
-          var differs = false;
-          for (var i = 0; i < colItems.length; i++) {
-            if (colItems[i].id != sorted[i].id) {
-              differs = true;
-              break;
-            }
-          }
-          if (!differs) continue;
-          affected += colItems.length;
-          for (var i = 0; i < sorted.length; i++) {
-            orderMap[sorted[i].id] = i;
-          }
-        }
-        if (affected == 0) return 0;
-        _workingItems = _workingItems.map((item) {
-          final newOrder = orderMap[item.id];
-          return newOrder == null
-              ? item
-              : item.copyWith(order: newOrder, updatedAt: now);
-        }).toList();
-        _sortModes[section] = BookmarkSort.manual;
-        notifyListeners();
-        return affected;
+        final orderMap = analysis.orderByItemId;
+        if (orderMap.isEmpty) return 0;
+        _applyItemOrder(section, orderMap);
+        return orderMap.length;
     }
   }
 
@@ -1010,132 +1240,19 @@ class BookmarkProvider extends ChangeNotifier {
     required String targetCollectionId,
     bool deleteSources = true,
   }) {
-    final targetCol = _workingCollections
-        .where((c) => c.section == section && c.id == targetCollectionId)
-        .firstOrNull;
-    if (targetCol == null) return 0;
-
-    final sectionColMap = <String, BookmarkCollection>{
-      for (final c in _workingCollections)
-        if (c.section == section) c.id: c,
-    };
-
-    final validSourceIds = <String>{};
-    for (final id in sourceCollectionIds) {
-      if (id != targetCollectionId && sectionColMap.containsKey(id)) {
-        validSourceIds.add(id);
-      }
-    }
-    if (validSourceIds.isEmpty) return 0;
-
-    final now = DateTime.now().toUtc();
-    final deletableSourceIds = deleteSources
-        ? validSourceIds.where((id) {
-            final col = sectionColMap[id]!;
-            return !col.isPinnedSystemCollection &&
-                !WorkspaceCleanupService.isProtectedChromeRoot(col);
-          }).toSet()
-        : <String>{};
-
-    // Determine safe fallback parent for target if one of its ancestors is deleted.
-    String? safeTargetParentId = targetCol.parentId;
-    final seenTargetAncestors = <String>{targetCollectionId};
-    while (safeTargetParentId != null &&
-        deletableSourceIds.contains(safeTargetParentId)) {
-      if (!seenTargetAncestors.add(safeTargetParentId)) {
-        safeTargetParentId = null;
-        break;
-      }
-      safeTargetParentId = sectionColMap[safeTargetParentId]?.parentId;
-    }
-
-    if (deletableSourceIds.isNotEmpty) {
-      _workingCollections = _workingCollections
-          .where((c) => !deletableSourceIds.contains(c.id))
-          .map((c) {
-            if (c.section != section) return c;
-            if (c.id == targetCollectionId) {
-              if (safeTargetParentId == c.parentId) return c;
-              return c.copyWith(
-                parentId: safeTargetParentId,
-                clearParentId: safeTargetParentId == null,
-                updatedAt: now,
-              );
-            }
-            if (c.parentId != null && deletableSourceIds.contains(c.parentId)) {
-              return c.copyWith(parentId: targetCollectionId, updatedAt: now);
-            }
-            return c;
-          })
-          .toList();
-      _collapsedCollectionIds.removeAll(deletableSourceIds);
-    }
-
-    final seenKeys = _workingItems
-        .where((i) => i.collectionId == targetCollectionId)
-        .map(WorkspaceCleanupService.canonicalDedupeKey)
-        .toSet();
-    var nextOrder = _nextItemOrderInCollection(targetCollectionId);
-
-    final colOrderById = <String, int>{
-      for (final c in collectionsFor(section)) c.id: c.order,
-    };
-    final sourceItems =
-        _workingItems
-            .where((i) => validSourceIds.contains(i.collectionId))
-            .toList()
-          ..sort((a, b) {
-            final colCmp = (colOrderById[a.collectionId] ?? 0).compareTo(
-              colOrderById[b.collectionId] ?? 0,
-            );
-            return colCmp != 0 ? colCmp : a.order.compareTo(b.order);
-          });
-
-    if (deleteSources) {
-      final dropIds = <String>{};
-      final remappedById = <String, BookmarkItem>{};
-      for (final item in sourceItems) {
-        final key = WorkspaceCleanupService.canonicalDedupeKey(item);
-        if (!seenKeys.add(key)) {
-          dropIds.add(item.id);
-        } else {
-          remappedById[item.id] = item.copyWith(
-            collectionId: targetCollectionId,
-            order: nextOrder++,
-            updatedAt: now,
-          );
-        }
-      }
-      _workingItems = _workingItems
-          .where((i) => !dropIds.contains(i.id))
-          .map((i) => remappedById[i.id] ?? i)
-          .toList();
-    } else {
-      final copied = <BookmarkItem>[];
-      for (final item in sourceItems) {
-        final key = WorkspaceCleanupService.canonicalDedupeKey(item);
-        if (!seenKeys.add(key)) continue;
-        copied.add(
-          item.copyWith(
-            id: 'item_${section.name}_${now.microsecondsSinceEpoch}_${++_localIdCounter}',
-            collectionId: targetCollectionId,
-            order: nextOrder++,
-            clearExternalId: true,
-            updatedAt: now,
-          ),
-        );
-      }
-      if (copied.isNotEmpty) {
-        _workingItems = <BookmarkItem>[..._workingItems, ...copied];
-      }
-    }
-
+    final merged = _collections.mergeCollections(
+      section: section,
+      sourceCollectionIds: sourceCollectionIds,
+      targetCollectionId: targetCollectionId,
+      deleteSources: deleteSources,
+    );
+    if (merged == 0) return 0;
+    _collapsedCollectionIds.retainAll(_index.collectionById.keys);
     _selectedItemIds.clear();
+    _markWorkingChanged();
     selectCollection(section, targetCollectionId);
-    _normalizeCollectionOrders(section);
-    _normalizeItemOrders(targetCollectionId);
     notifyListeners();
-    return validSourceIds.length;
+    return merged;
   }
 
   Future<List<YouTubeSubscription>> loadYouTubeSubscriptions({
@@ -1193,57 +1310,13 @@ class BookmarkProvider extends ChangeNotifier {
     required List<BookmarkItem> items,
     bool replaceSection = false,
   }) {
-    if (replaceSection) {
-      _workingCollections = _workingCollections
-          .where((c) => c.section != section)
-          .toList();
-      _workingItems = _workingItems.where((i) => i.section != section).toList();
-      _selectedCollectionIds[section] = null;
-    }
-
-    final existingColIds = _workingCollections.map((c) => c.id).toSet();
-    final existingItemIds = _workingItems.map((i) => i.id).toSet();
-    final now = DateTime.now().toUtc();
-
-    final colIdRemap = <String, String>{};
-    var colOrder = _workingCollections
-        .where((c) => c.section == section)
-        .length;
-
-    final newCols = <BookmarkCollection>[];
-    for (final col in collections) {
-      var targetId = col.id;
-      if (existingColIds.contains(targetId)) {
-        targetId = '${col.id}_${now.microsecondsSinceEpoch}_${newCols.length}';
-      }
-      colIdRemap[col.id] = targetId;
-      existingColIds.add(targetId);
-      newCols.add(
-        col.copyWith(
-          id: targetId,
-          parentId: col.parentId != null ? colIdRemap[col.parentId!] : null,
-          order: colOrder++,
-        ),
-      );
-    }
-
-    final newItems = <BookmarkItem>[];
-    for (final item in items) {
-      final mappedColId = colIdRemap[item.collectionId] ?? item.collectionId;
-      var targetId = item.id;
-      if (existingItemIds.contains(targetId)) {
-        targetId =
-            '${item.id}_${now.microsecondsSinceEpoch}_${newItems.length}';
-      }
-      existingItemIds.add(targetId);
-      newItems.add(item.copyWith(id: targetId, collectionId: mappedColId));
-    }
-
-    _workingCollections = <BookmarkCollection>[
-      ..._workingCollections,
-      ...newCols,
-    ];
-    _workingItems = <BookmarkItem>[..._workingItems, ...newItems];
+    final newCols = _collections.mergeImported(
+      section: section,
+      collections: collections,
+      items: items,
+      replaceSection: replaceSection,
+    );
+    if (replaceSection) _selectedCollectionIds[section] = null;
     if (section == BookmarkSection.youtube &&
         _selectedCollectionIds[BookmarkSection.youtube] ==
             virtualWatchLaterId) {
@@ -1254,21 +1327,21 @@ class BookmarkProvider extends ChangeNotifier {
         _selectedCollectionIds[BookmarkSection.youtube] = importedWatchLater.id;
       }
     }
+    _markWorkingChanged();
     notifyListeners();
   }
 
   Future<({int collections, int items})> importChromeProfileFile(
-    String path, {
-    bool replaceExisting = true,
-  }) async {
-    final raw = await _chromeReader.readProfileFile(path);
+    ChromeProfileFile profile,
+  ) async {
+    final raw = await _chromeReader.readProfileFile(profile.path);
     final parsed = _chromeParser.parseChromeJson(raw);
-    _originalChromeJson = raw;
+    _draft.pendingChromeProfile = (profile: profile, raw: raw);
     mergeImported(
       section: BookmarkSection.chrome,
       collections: parsed.collections,
       items: parsed.items,
-      replaceSection: replaceExisting,
+      replaceSection: true,
     );
     return (collections: parsed.collections.length, items: parsed.items.length);
   }
@@ -1276,299 +1349,137 @@ class BookmarkProvider extends ChangeNotifier {
   // --- Save & Sync / Cancel ---
 
   void cancelChanges([BookmarkSection? section]) {
-    if (section == null) {
-      _workingCollections = List<BookmarkCollection>.from(
-        _committedCollections,
-      );
-      _workingItems = List<BookmarkItem>.from(_committedItems);
-      _selectedItemIds.clear();
-      for (final sec in BookmarkSection.values) {
-        final selected = _selectedCollectionIds[sec];
-        if (selected != null &&
-            _workingCollections.every((c) => c.id != selected)) {
-          _selectedCollectionIds[sec] = null;
-        }
-      }
-    } else {
-      _workingCollections = <BookmarkCollection>[
-        ..._workingCollections.where((c) => c.section != section),
-        ..._committedCollections.where((c) => c.section == section),
-      ];
-      _workingItems = <BookmarkItem>[
-        ..._workingItems.where((i) => i.section != section),
-        ..._committedItems.where((i) => i.section == section),
-      ];
-      final selected = _selectedCollectionIds[section];
-      if (selected != null &&
-          _workingCollections.every((c) => c.id != selected)) {
-        _selectedCollectionIds[section] = null;
-      }
-      final removedIds = _selectedItemIds
-          .where(
-            (id) =>
-                _workingItems.every((i) => i.id != id) ||
-                _workingItems.where((i) => i.id == id).firstOrNull?.section ==
-                    section,
-          )
-          .toList();
-      _selectedItemIds.removeAll(removedIds);
+    if (_isSyncing) return;
+    _draft.cancel(section);
+    _selectedItemIds.retainAll(
+      _draft.items
+          .where((i) => section != null && i.section != section)
+          .map((i) => i.id),
+    );
+    for (final sec in BookmarkSection.values) {
+      if (section == null || sec == section) _checkSelection(sec);
     }
-    _syncError = null;
+    _syncErrors.removeWhere((key, _) => section == null || key == section);
+    _markWorkingChanged();
     notifyListeners();
+  }
+
+  void _checkSelection(BookmarkSection section) {
+    final selected = _selectedCollectionIds[section];
+    if (selected != virtualWatchLaterId &&
+        !_index.collectionById.containsKey(selected)) {
+      _selectedCollectionIds[section] = null;
+    }
+    if (_selectedItemIds.isNotEmpty) {
+      _selectedItemIds.retainAll(_draft.items.map((i) => i.id));
+    }
   }
 
   Future<void> saveAndSync(
     BookmarkSection section, {
     required AuthUser user,
   }) async {
-    final diff = diffFor(section);
-    if (diff.isEmpty) return;
-
-    _isSyncing = true;
-    _syncError = null;
-    notifyListeners();
-
-    try {
-      if (!user.isDemo) {
-        if (section == BookmarkSection.youtube) {
-          await _syncYouTubeDiff(diff);
-        } else if (section == BookmarkSection.chrome &&
-            user.chromeProfilePath != null &&
-            user.chromeProfilePath!.isNotEmpty) {
-          final updatedJson = _chromeParser.serializeChromeJson(
-            collections: _workingCollections,
-            items: _workingItems,
-            originalJson: _originalChromeJson,
-          );
-          await _chromeReader.writeProfileFileWithBackup(
-            user.chromeProfilePath!,
-            updatedJson,
-          );
-          _originalChromeJson = updatedJson;
-        }
-      }
-
-      _promoteSectionToCommitted(section);
-    } catch (e) {
-      _syncError = e.toString();
-      rethrow;
-    } finally {
-      _isSyncing = false;
-      notifyListeners();
-    }
+    if (!hasPendingChangesFor(section)) return;
+    await _runSync(section, () => _sync.save(section, user));
   }
 
   Future<void> reloadFromSource({
     required AuthUser user,
     required BookmarkSection section,
-  }) async {
+  }) => _runSync(section, () => _sync.reload(section, user));
+
+  Future<void> _runSync(
+    BookmarkSection section,
+    Future<void> Function() run,
+  ) async {
+    if (_isSyncing) throw StateError('Workspace sync already in progress.');
+    final generation = _workspaceGeneration;
     _isSyncing = true;
-    _syncError = null;
+    final before = _draft.committedItems;
+    _syncErrors.remove(section);
     notifyListeners();
     try {
-      if (user.isDemo) {
-        cancelChanges(section);
-        return;
-      }
-
-      if (section == BookmarkSection.youtube) {
-        final loaded = await _youtubeApi.fetchAllPlaylistsAndItems();
-        _replaceSectionBothSnapshots(
-          section: BookmarkSection.youtube,
-          collections: loaded.collections,
-          items: loaded.items,
-        );
-      } else if (section == BookmarkSection.chrome &&
-          user.chromeProfilePath != null &&
-          user.chromeProfilePath!.isNotEmpty) {
-        final raw = await _chromeReader.readProfileFile(
-          user.chromeProfilePath!,
-        );
-        final parsed = _chromeParser.parseChromeJson(raw);
-        _originalChromeJson = raw;
-        _replaceSectionBothSnapshots(
-          section: BookmarkSection.chrome,
-          collections: parsed.collections,
-          items: parsed.items,
-        );
-      }
+      if (generation == _workspaceGeneration) await run();
     } catch (e) {
-      _syncError = e.toString();
+      if (generation == _workspaceGeneration) {
+        final message = e is FormatException ? e.message : e.toString();
+        _syncErrors[section] =
+            section == BookmarkSection.youtube &&
+                !identical(before, _draft.committedItems)
+            ? '${S.current.youtubePartialSync} $message'
+            : message;
+      }
       rethrow;
     } finally {
-      _isSyncing = false;
-      notifyListeners();
-    }
-  }
-
-  Future<void> _syncYouTubeDiff(WorkspaceDiff diff) async {
-    final createdRemotePlaylistIds = <String, String>{};
-
-    // 1. Create new playlists
-    for (final col in diff.addedCollections) {
-      final remoteId = await _youtubeApi.createPlaylist(
-        title: col.title,
-        description: col.description,
-      );
-      createdRemotePlaylistIds[col.id] = remoteId;
-      _workingCollections = _workingCollections
-          .map((c) => c.id == col.id ? c.copyWith(externalId: remoteId) : c)
-          .toList();
-    }
-
-    // 2. Update renamed/edited playlists
-    for (final col in diff.updatedCollections) {
-      final remoteId = col.externalId;
-      if (remoteId != null && remoteId.isNotEmpty) {
-        await _youtubeApi.updatePlaylist(
-          playlistId: remoteId,
-          title: col.title,
-          description: col.description,
-        );
-      }
-    }
-
-    String? resolveRemotePlaylistId(String localCollectionId) {
-      final mapped = createdRemotePlaylistIds[localCollectionId];
-      if (mapped != null) return mapped;
-      return _workingCollections
-          .where((c) => c.id == localCollectionId)
-          .firstOrNull
-          ?.externalId;
-    }
-
-    // 3. Delete removed items
-    for (final item in diff.deletedItems) {
-      final playlistItemId = item.externalId;
-      if (playlistItemId != null && playlistItemId.isNotEmpty) {
-        await _youtubeApi.deletePlaylistItem(playlistItemId);
-      }
-    }
-
-    // 4. Moved items: insert in target playlist, delete old playlistItem
-    for (final item in diff.movedItems) {
-      final targetRemotePlaylistId = resolveRemotePlaylistId(item.collectionId);
-      final videoId = UrlUtils.extractYouTubeVideoId(item.url);
-      if (targetRemotePlaylistId != null && videoId != null) {
-        final newExternalId = await _youtubeApi.addVideoToPlaylist(
-          playlistId: targetRemotePlaylistId,
-          videoId: videoId,
-          position: item.order,
-        );
-        if (item.externalId != null && item.externalId!.isNotEmpty) {
-          await _youtubeApi.deletePlaylistItem(item.externalId!);
-        }
-        _workingItems = _workingItems
-            .map(
-              (i) =>
-                  i.id == item.id ? i.copyWith(externalId: newExternalId) : i,
-            )
-            .toList();
-      }
-    }
-
-    // 5. Added items
-    for (final item in diff.addedItems) {
-      final targetRemotePlaylistId = resolveRemotePlaylistId(item.collectionId);
-      final videoId = UrlUtils.extractYouTubeVideoId(item.url);
-      if (targetRemotePlaylistId != null && videoId != null) {
-        final newExternalId = await _youtubeApi.addVideoToPlaylist(
-          playlistId: targetRemotePlaylistId,
-          videoId: videoId,
-          position: item.order,
-        );
-        _workingItems = _workingItems
-            .map(
-              (i) =>
-                  i.id == item.id ? i.copyWith(externalId: newExternalId) : i,
-            )
-            .toList();
-      }
-    }
-
-    // 6. Reordered items
-    for (final item in diff.reorderedItems) {
-      final targetRemotePlaylistId = resolveRemotePlaylistId(item.collectionId);
-      final videoId = UrlUtils.extractYouTubeVideoId(item.url);
-      if (targetRemotePlaylistId != null &&
-          videoId != null &&
-          item.externalId != null &&
-          item.externalId!.isNotEmpty) {
-        await _youtubeApi.updatePlaylistItemPosition(
-          playlistItemId: item.externalId!,
-          playlistId: targetRemotePlaylistId,
-          videoId: videoId,
-          position: item.order,
-        );
-      }
-    }
-
-    // 7. Delete removed playlists last
-    for (final col in diff.deletedCollections) {
-      final remoteId = col.externalId;
-      if (remoteId != null && remoteId.isNotEmpty) {
-        await _youtubeApi.deletePlaylist(remoteId);
+      if (generation == _workspaceGeneration) {
+        _isSyncing = false;
+        _markWorkingChanged();
+        _checkSelection(section);
+        notifyListeners();
       }
     }
   }
 
-  void _promoteSectionToCommitted(BookmarkSection section) {
-    _committedCollections = <BookmarkCollection>[
-      ..._committedCollections.where((c) => c.section != section),
-      ..._workingCollections.where((c) => c.section == section),
-    ];
-    _committedItems = <BookmarkItem>[
-      ..._committedItems.where((i) => i.section != section),
-      ..._workingItems.where((i) => i.section == section),
-    ];
-  }
-
-  void _replaceSectionBothSnapshots({
-    required BookmarkSection section,
-    required List<BookmarkCollection> collections,
-    required List<BookmarkItem> items,
+  WorkspaceReconcileResult reconcileFreshSnapshot(
+    CapabilityProbeResult fresh, {
+    bool forceOverwritePending = false,
   }) {
-    _committedCollections = <BookmarkCollection>[
-      ..._committedCollections.where((c) => c.section != section),
-      ...collections,
-    ];
-    _committedItems = <BookmarkItem>[
-      ..._committedItems.where((i) => i.section != section),
-      ...items,
-    ];
-    _workingCollections = List<BookmarkCollection>.from(_committedCollections);
-    _workingItems = List<BookmarkItem>.from(_committedItems);
-    _selectedCollectionIds[section] = null;
-    _selectedItemIds.clear();
-  }
+    var totalCollectionChanges = 0;
+    var totalItemChanges = 0;
+    var hasDeferredConflict = false;
+    var mutated = false;
 
-  int _nextItemOrderInCollection(String collectionId) {
-    final existing = _workingItems.where((i) => i.collectionId == collectionId);
-    if (existing.isEmpty) return 0;
-    return existing.map((i) => i.order).reduce((a, b) => a > b ? a : b) + 1;
-  }
+    for (final section in BookmarkSection.values) {
+      final diff = _draft.compare(section, fresh.collections, fresh.items);
+      final colChanges =
+          diff.addedCollections.length +
+          diff.updatedCollections.length +
+          diff.deletedCollections.length +
+          diff.reorderedCollectionIds.length;
+      final itemChanges =
+          diff.addedItems.length +
+          diff.updatedItems.length +
+          diff.movedItems.length +
+          diff.reorderedItems.length +
+          diff.deletedItems.length;
+      totalCollectionChanges += colChanges;
+      totalItemChanges += itemChanges;
 
-  void _normalizeCollectionOrders(BookmarkSection section) {
-    final cols = collectionsFor(section);
-    final orderMap = <String, int>{
-      for (var i = 0; i < cols.length; i++) cols[i].id: i,
-    };
-    _workingCollections = _workingCollections.map((c) {
-      final order = orderMap[c.id];
-      return order == null ? c : c.copyWith(order: order);
-    }).toList();
-  }
+      if (section == BookmarkSection.chrome &&
+          diff.isEmpty &&
+          fresh.originalChromeJson != null) {
+        _draft.originalChromeJson = fresh.originalChromeJson;
+      }
+      if (diff.isEmpty) continue;
+      if (_isSyncing ||
+          (hasPendingChangesFor(section) && !forceOverwritePending)) {
+        hasDeferredConflict = true;
+        continue;
+      }
 
-  void _normalizeItemOrders(String collectionId) {
-    final items =
-        _workingItems.where((i) => i.collectionId == collectionId).toList()
-          ..sort((a, b) => a.order.compareTo(b.order));
-    final orderMap = <String, int>{
-      for (var i = 0; i < items.length; i++) items[i].id: i,
-    };
-    _workingItems = _workingItems.map((i) {
-      final order = orderMap[i.id];
-      return order == null ? i : i.copyWith(order: order);
-    }).toList();
+      if (section == BookmarkSection.chrome) {
+        _draft.originalChromeJson = fresh.originalChromeJson;
+      }
+      _syncErrors.remove(section);
+      _draft.replace(section, (
+        collections: fresh.collections
+            .where((c) => c.section == section)
+            .toList(),
+        items: fresh.items.where((i) => i.section == section).toList(),
+      ));
+      if (section == BookmarkSection.youtube) _sync.reset();
+      _markWorkingChanged();
+      _checkSelection(section);
+      mutated = true;
+    }
+
+    if (mutated) notifyListeners();
+
+    return WorkspaceReconcileResult(
+      hasChanges: totalCollectionChanges > 0 || totalItemChanges > 0,
+      collectionsChanged: totalCollectionChanges,
+      itemsChanged: totalItemChanges,
+      hasDeferredConflict: hasDeferredConflict,
+    );
   }
 }

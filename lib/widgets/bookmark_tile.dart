@@ -8,14 +8,25 @@ import '../models/bookmark_item.dart';
 import '../models/bookmark_section.dart';
 import '../theme/app_theme.dart';
 import '../utils/date_format_utils.dart';
+import '../utils/url_utils.dart';
 
 class BookmarkTile extends StatelessWidget {
+  static double itemExtentFor(
+    BuildContext context, {
+    required bool compact,
+  }) {
+    final scale = MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 1.5);
+    final baseHeight = compact ? 74.0 : 108.0;
+    return (baseHeight * scale).ceilToDouble();
+  }
+
   const BookmarkTile({
     super.key,
     required this.item,
     this.collectionLabel,
     this.onSelectCollection,
     required this.isSelected,
+    this.isHighlighted = false,
     required this.selectedIdsForDrag,
     required this.compact,
     required this.canReorder,
@@ -30,6 +41,7 @@ class BookmarkTile extends StatelessWidget {
   final String? collectionLabel;
   final VoidCallback? onSelectCollection;
   final bool isSelected;
+  final bool isHighlighted;
   final List<String> selectedIdsForDrag;
   final bool compact;
   final bool canReorder;
@@ -47,7 +59,7 @@ class BookmarkTile extends StatelessWidget {
   }
 
   Future<void> _openUrl() async {
-    final uri = Uri.tryParse(item.url);
+    final uri = Uri.tryParse(UrlUtils.normalizeUrl(item.url));
     if (uri != null) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     }
@@ -70,29 +82,32 @@ class BookmarkTile extends StatelessWidget {
     final locale = Localizations.localeOf(context).toLanguageTag();
 
     final cardContent = Material(
-      color: isSelected
-          ? colorScheme.primaryContainer.withValues(alpha: 0.48)
-          : (theme.brightness == Brightness.dark
-                ? colorScheme.surfaceContainer
-                : colorScheme.surfaceContainerLowest),
+      color: isHighlighted
+          ? colorScheme.primaryContainer.withValues(alpha: 0.62)
+          : (isSelected
+                ? colorScheme.primaryContainer.withValues(alpha: 0.48)
+                : (theme.brightness == Brightness.dark
+                      ? colorScheme.surfaceContainer
+                      : colorScheme.surfaceContainerLowest)),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
         side: BorderSide(
-          color: isSelected
+          width: isHighlighted ? 2.0 : 1.0,
+          color: isSelected || isHighlighted
               ? colorScheme.primary
               : colorScheme.outlineVariant.withValues(alpha: 0.5),
         ),
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
-        onTap: _openUrl,
+        onTap: UrlUtils.isValidHttpUrl(item.url) ? _openUrl : null,
         onLongPress: onToggleSelect,
         child: Padding(
           padding: EdgeInsets.fromLTRB(
             8,
-            compact ? 8 : 12,
+            compact ? 6 : 9,
             10,
-            compact ? 8 : 12,
+            compact ? 6 : 9,
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
@@ -108,34 +123,53 @@ class BookmarkTile extends StatelessWidget {
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
                     Text(
                       item.title,
-                      maxLines: compact ? 1 : 2,
+                      maxLines: compact || item.tags.isNotEmpty ? 1 : 2,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 3),
                     if (collectionLabel != null && collectionLabel!.isNotEmpty)
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 4,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: <Widget>[
-                          _CollectionBadge(
-                            section: item.section,
-                            label: collectionLabel!,
-                            onTap: onSelectCollection,
-                          ),
-                          _MetadataLine(
-                            item: item,
-                            locale: locale,
-                            compact: compact,
-                          ),
-                        ],
+                      LayoutBuilder(
+                        builder: (context, rowConstraints) {
+                          if (rowConstraints.maxWidth < 96) {
+                            return _MetadataLine(
+                              item: item,
+                              locale: locale,
+                              compact: compact,
+                            );
+                          }
+                          final maxBadgeWidth = (rowConstraints.maxWidth * 0.45)
+                              .clamp(44.0, 160.0);
+                          return Row(
+                            children: <Widget>[
+                              ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  maxWidth: maxBadgeWidth,
+                                ),
+                                child: _CollectionBadge(
+                                  section: item.section,
+                                  label: collectionLabel!,
+                                  onTap: onSelectCollection,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: _MetadataLine(
+                                  item: item,
+                                  locale: locale,
+                                  compact: compact,
+                                ),
+                              ),
+                            ],
+                          );
+                        },
                       )
                     else
                       _MetadataLine(
@@ -144,31 +178,36 @@ class BookmarkTile extends StatelessWidget {
                         compact: compact,
                       ),
                     if (!compact && item.tags.isNotEmpty) ...<Widget>[
-                      const SizedBox(height: 6),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 4,
+                      const SizedBox(height: 4),
+                      Row(
                         children: item.tags
-                            .take(4)
+                            .take(3)
                             .map(
-                              (tag) => Material(
-                                color: colorScheme.surfaceContainerHighest,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
+                              (tag) => Flexible(
                                 child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 3,
-                                  ),
-                                  child: Text(
-                                    '#$tag',
-                                    style: theme.textTheme.labelSmall,
+                                  padding: const EdgeInsets.only(right: 6),
+                                  child: Material(
+                                    color: colorScheme.surfaceContainerHighest,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 2,
+                                      ),
+                                      child: Text(
+                                        '#$tag',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.labelSmall,
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
                             )
-                            .toList(),
+                            .toList(growable: false),
                       ),
                     ],
                   ],
@@ -198,6 +237,7 @@ class BookmarkTile extends StatelessWidget {
                 },
                 itemBuilder: (context) => <PopupMenuEntry<String>>[
                   PopupMenuItem<String>(
+                    enabled: UrlUtils.isValidHttpUrl(item.url),
                     value: 'open',
                     child: Text(l10n.openAction),
                   ),
@@ -289,6 +329,9 @@ class _BookmarkLeadingThumb extends StatelessWidget {
     if (isYouTube &&
         item.thumbnailUrl != null &&
         item.thumbnailUrl!.isNotEmpty) {
+      final dpr = MediaQuery.devicePixelRatioOf(context);
+      final decodeWidth = (width * dpr).round().clamp(1, 512);
+      final decodeHeight = (size * dpr).round().clamp(1, 512);
       return ClipRRect(
         borderRadius: BorderRadius.circular(8),
         child: SizedBox(
@@ -296,6 +339,12 @@ class _BookmarkLeadingThumb extends StatelessWidget {
           height: size,
           child: Image.network(
             item.thumbnailUrl!,
+            width: width,
+            height: size,
+            cacheWidth: decodeWidth,
+            cacheHeight: decodeHeight,
+            gaplessPlayback: true,
+            filterQuality: FilterQuality.low,
             fit: BoxFit.cover,
             errorBuilder: (context, error, stackTrace) => _FallbackIconBox(
               section: item.section,

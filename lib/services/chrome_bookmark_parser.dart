@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:crypto/crypto.dart';
 
@@ -25,6 +26,8 @@ class ChromeBookmarkParser {
 
     final collections = <BookmarkCollection>[];
     final items = <BookmarkItem>[];
+    final seenColIds = <String>{};
+    final seenItemIds = <String>{};
     var colOrder = 0;
 
     void walkFolder(
@@ -35,6 +38,7 @@ class ChromeBookmarkParser {
     }) {
       final rawId = (node['id'] as String?) ?? fallbackId ?? 'root_$colOrder';
       final colId = 'chr_col_$rawId';
+      if (!seenColIds.add(colId)) return;
       final title = (node['name'] as String?) ?? fallbackTitle ?? 'Bookmarks';
       final createdAt =
           DateFormatUtils.fromChromeWebKitTimestamp(
@@ -74,6 +78,8 @@ class ChromeBookmarkParser {
           if (rawUrl.isEmpty) continue;
           final itemRawId =
               (child['id'] as String?) ?? '${rawId}_${items.length}';
+          final itemId = 'chr_item_$itemRawId';
+          if (!seenItemIds.add(itemId)) continue;
           final added =
               DateFormatUtils.fromChromeWebKitTimestamp(
                 child['date_added'] as String?,
@@ -86,7 +92,7 @@ class ChromeBookmarkParser {
               added;
           items.add(
             BookmarkItem(
-              id: 'chr_item_$itemRawId',
+              id: itemId,
               section: BookmarkSection.chrome,
               collectionId: colId,
               title: (child['name'] as String?) ?? rawUrl,
@@ -150,39 +156,107 @@ class ChromeBookmarkParser {
         items.where((i) => i.section == BookmarkSection.chrome).toList()
           ..sort((a, b) => a.order.compareTo(b.order));
 
-    var nextNumericId = 1;
-    String allocId(BookmarkCollection? col, BookmarkItem? item) {
-      final raw = col?.externalId ?? item?.externalId;
-      if (raw != null && int.tryParse(raw) != null) {
-        final parsed = int.parse(raw);
-        if (parsed >= nextNumericId) nextNumericId = parsed + 1;
+    final originalById = <String, Map<String, dynamic>>{};
+    final origRoots = base['roots'];
+    if (origRoots is Map<String, dynamic>) {
+      void indexOriginalNode(Map<String, dynamic> node) {
+        final id = node['id'];
+        if (id is String && id.isNotEmpty) {
+          originalById.putIfAbsent(id, () => node);
+        }
+        final children = node['children'];
+        if (children is List) {
+          for (final child in children) {
+            if (child is Map<String, dynamic>) {
+              indexOriginalNode(child);
+            }
+          }
+        }
+      }
+
+      for (final rootNode in origRoots.values) {
+        if (rootNode is Map<String, dynamic>) {
+          indexOriginalNode(rootNode);
+        }
+      }
+    }
+
+    var maxNumericId = 3;
+    void scanNumeric(String? raw) {
+      if (raw == null) return;
+      final parsed = int.tryParse(raw);
+      if (parsed != null && parsed > maxNumericId) {
+        maxNumericId = parsed;
+      }
+    }
+
+    for (final c in chromeCollections) {
+      scanNumeric(c.externalId);
+    }
+    for (final i in chromeItems) {
+      scanNumeric(i.externalId);
+    }
+    for (final id in originalById.keys) {
+      scanNumeric(id);
+    }
+
+    var nextNumericId = maxNumericId + 1;
+    final usedIds = <String>{};
+    final guidRng = math.Random.secure();
+
+    String allocId(
+      BookmarkCollection? col,
+      BookmarkItem? item, {
+      String? fallbackId,
+    }) {
+      final raw = col?.externalId ?? item?.externalId ?? fallbackId;
+      if (raw != null && int.tryParse(raw) != null && usedIds.add(raw)) {
         return raw;
       }
-      return (nextNumericId++).toString();
+      while (usedIds.contains(nextNumericId.toString())) {
+        nextNumericId++;
+      }
+      final allocated = (nextNumericId++).toString();
+      usedIds.add(allocated);
+      return allocated;
     }
 
     Map<String, dynamic> buildFolderNode(
       BookmarkCollection folder,
-      Set<String> visited,
-    ) {
+      Set<String> visited, {
+      String? fallbackId,
+      String? defaultGuid,
+    }) {
       visited.add(folder.id);
-      final folderId = allocId(folder, null);
+      final folderId = allocId(folder, null, fallbackId: fallbackId);
+      final orig = originalById[folderId];
+      final out = orig != null
+          ? (Map<String, dynamic>.from(orig)..remove('children'))
+          : <String, dynamic>{};
+
       final children = <Map<String, dynamic>>[];
 
       final directItems =
           chromeItems.where((i) => i.collectionId == folder.id).toList()
             ..sort((a, b) => a.order.compareTo(b.order));
       for (final item in directItems) {
-        children.add(<String, dynamic>{
-          'date_added': DateFormatUtils.toChromeWebKitTimestamp(item.addedAt),
-          'date_last_used': DateFormatUtils.toChromeWebKitTimestamp(
-            item.updatedAt,
-          ),
-          'id': allocId(null, item),
-          'name': item.title,
-          'type': 'url',
-          'url': item.url,
-        });
+        final itemId = allocId(null, item);
+        final origItem = originalById[itemId];
+        final itemOut = origItem != null
+            ? Map<String, dynamic>.from(origItem)
+            : <String, dynamic>{};
+        itemOut['date_added'] = DateFormatUtils.toChromeWebKitTimestamp(
+          item.addedAt,
+        );
+        itemOut['date_last_used'] = DateFormatUtils.toChromeWebKitTimestamp(
+          item.updatedAt,
+        );
+        itemOut['guid'] = (itemOut['guid'] as String?) ?? _generateGuid(guidRng);
+        itemOut['id'] = itemId;
+        itemOut['name'] = item.title;
+        itemOut['type'] = 'url';
+        itemOut['url'] = item.url;
+        children.add(itemOut);
       }
 
       final childFolders =
@@ -194,17 +268,20 @@ class ChromeBookmarkParser {
         children.add(buildFolderNode(sub, visited));
       }
 
-      return <String, dynamic>{
-        'children': children,
-        'date_added': DateFormatUtils.toChromeWebKitTimestamp(folder.createdAt),
-        'date_last_used': '0',
-        'date_modified': DateFormatUtils.toChromeWebKitTimestamp(
-          folder.updatedAt,
-        ),
-        'id': folderId,
-        'name': folder.title,
-        'type': 'folder',
-      };
+      out['children'] = children;
+      out['date_added'] = DateFormatUtils.toChromeWebKitTimestamp(
+        folder.createdAt,
+      );
+      out['date_last_used'] = (out['date_last_used'] as String?) ?? '0';
+      out['date_modified'] = DateFormatUtils.toChromeWebKitTimestamp(
+        folder.updatedAt,
+      );
+      out['guid'] =
+          (out['guid'] as String?) ?? defaultGuid ?? _generateGuid(guidRng);
+      out['id'] = folderId;
+      out['name'] = folder.title;
+      out['type'] = 'folder';
+      return out;
     }
 
     final roots = <String, dynamic>{};
@@ -213,9 +290,14 @@ class ChromeBookmarkParser {
         .toList();
     final visited = <String>{};
 
-    BookmarkCollection? findRoot(String externalId, String titleHint) {
+    BookmarkCollection? findRoot(
+      String externalId,
+      String altExternalId,
+      String titleHint,
+    ) {
       for (final col in topLevel) {
         if (col.externalId == externalId ||
+            col.externalId == altExternalId ||
             col.title.toLowerCase() == titleHint.toLowerCase()) {
           return col;
         }
@@ -224,14 +306,26 @@ class ChromeBookmarkParser {
     }
 
     final barCol =
-        findRoot('1', 'Bookmarks Bar') ??
-        findRoot('bookmark_bar', 'Панель закладок') ??
-        (topLevel.isNotEmpty ? topLevel.first : null);
-    final otherCol = findRoot('2', 'Other Bookmarks');
-    final syncedCol = findRoot('3', 'Mobile Bookmarks');
+        findRoot('1', 'bookmark_bar', 'Bookmarks Bar') ??
+        findRoot('bookmark_bar', '1', 'Панель закладок');
+    final otherCol =
+        findRoot('2', 'other', 'Other Bookmarks') ??
+        findRoot('other', '2', 'Другие закладки');
+    final syncedCol =
+        findRoot('3', 'synced', 'Mobile Bookmarks') ??
+        findRoot('synced', '3', 'Мобильные закладки');
+
+    const barGuid = '0bc5d13f-2cba-5d74-951f-3f233fe6c908';
+    const otherGuid = '82b081ec-3dd3-529c-8475-ab6c344590dd';
+    const syncedGuid = '4cf2e351-0e85-532b-bb37-df045d8f8d0f';
 
     final barNode = barCol != null
-        ? buildFolderNode(barCol, visited)
+        ? buildFolderNode(
+            barCol,
+            visited,
+            fallbackId: '1',
+            defaultGuid: barGuid,
+          )
         : <String, dynamic>{
             'children': <Map<String, dynamic>>[],
             'date_added': DateFormatUtils.toChromeWebKitTimestamp(
@@ -241,13 +335,19 @@ class ChromeBookmarkParser {
             'date_modified': DateFormatUtils.toChromeWebKitTimestamp(
               DateTime.now().toUtc(),
             ),
+            'guid': barGuid,
             'id': '1',
             'name': 'Bookmarks Bar',
             'type': 'folder',
           };
 
     final otherNode = otherCol != null
-        ? buildFolderNode(otherCol, visited)
+        ? buildFolderNode(
+            otherCol,
+            visited,
+            fallbackId: '2',
+            defaultGuid: otherGuid,
+          )
         : <String, dynamic>{
             'children': <Map<String, dynamic>>[],
             'date_added': DateFormatUtils.toChromeWebKitTimestamp(
@@ -257,12 +357,36 @@ class ChromeBookmarkParser {
             'date_modified': DateFormatUtils.toChromeWebKitTimestamp(
               DateTime.now().toUtc(),
             ),
+            'guid': otherGuid,
             'id': '2',
             'name': 'Other Bookmarks',
             'type': 'folder',
           };
 
-    // Place any remaining unvisited top-level folders inside Other Bookmarks.
+    final syncedNode = syncedCol != null
+        ? buildFolderNode(
+            syncedCol,
+            visited,
+            fallbackId: '3',
+            defaultGuid: syncedGuid,
+          )
+        : <String, dynamic>{
+            'children': <Map<String, dynamic>>[],
+            'date_added': DateFormatUtils.toChromeWebKitTimestamp(
+              DateTime.now().toUtc(),
+            ),
+            'date_last_used': '0',
+            'date_modified': DateFormatUtils.toChromeWebKitTimestamp(
+              DateTime.now().toUtc(),
+            ),
+            'guid': syncedGuid,
+            'id': '3',
+            'name': 'Mobile Bookmarks',
+            'type': 'folder',
+          };
+
+    // Place any remaining unvisited extra top-level folders inside Other Bookmarks
+    // AFTER all three roots have already claimed their own trees in `visited`.
     final otherChildren = (otherNode['children'] as List)
         .cast<Map<String, dynamic>>();
     for (final extra in topLevel) {
@@ -271,22 +395,10 @@ class ChromeBookmarkParser {
       }
     }
 
-    final syncedNode = syncedCol != null
-        ? buildFolderNode(syncedCol, visited)
-        : <String, dynamic>{
-            'children': <Map<String, dynamic>>[],
-            'date_added': DateFormatUtils.toChromeWebKitTimestamp(
-              DateTime.now().toUtc(),
-            ),
-            'date_last_used': '0',
-            'date_modified': DateFormatUtils.toChromeWebKitTimestamp(
-              DateTime.now().toUtc(),
-            ),
-            'id': '3',
-            'name': 'Mobile Bookmarks',
-            'type': 'folder',
-          };
-
+    if (visited.length != chromeCollections.length ||
+        chromeItems.any((item) => !visited.contains(item.collectionId))) {
+      throw const FormatException('Unreachable Chrome folders or bookmarks.');
+    }
     roots['bookmark_bar'] = barNode;
     roots['other'] = otherNode;
     roots['synced'] = syncedNode;
@@ -311,7 +423,7 @@ class ChromeBookmarkParser {
       final id = (node['id'] as String?) ?? '';
       final name = (node['name'] as String?) ?? '';
       sink.add(utf8.encode(id));
-      sink.add(utf8.encode(name));
+      sink.add(_encodeUtf16Le(name));
       if (node['type'] == 'url') {
         sink.add(utf8.encode('url'));
         sink.add(utf8.encode((node['url'] as String?) ?? ''));
@@ -337,6 +449,27 @@ class ChromeBookmarkParser {
 
     sink.close();
     return digest.events.single.toString();
+  }
+
+  List<int> _encodeUtf16Le(String input) {
+    final codeUnits = input.codeUnits;
+    final bytes = <int>[];
+    for (final unit in codeUnits) {
+      bytes.add(unit & 0xFF);
+      bytes.add((unit >> 8) & 0xFF);
+    }
+    return bytes;
+  }
+
+  String _generateGuid(math.Random rng) {
+    final bytes = List<int>.generate(16, (_) => rng.nextInt(256));
+    bytes[6] = (bytes[6] & 0x0F) | 0x40;
+    bytes[8] = (bytes[8] & 0x3F) | 0x80;
+    String hex(int start, int end) => bytes
+        .sublist(start, end)
+        .map((b) => b.toRadixString(16).padLeft(2, '0'))
+        .join();
+    return '${hex(0, 4)}-${hex(4, 6)}-${hex(6, 8)}-${hex(8, 10)}-${hex(10, 16)}';
   }
 
   ({List<BookmarkCollection> collections, List<BookmarkItem> items})

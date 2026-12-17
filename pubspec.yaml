@@ -53,6 +53,8 @@ dependencies:
   path: ^1.9.1
   window_manager: ^0.7.2
   nativeapi: ^0.6.3
+  flutter_svg: ^2.5.1
+  path_provider: ^2.1.6
 
 dev_dependencies:
   flutter_test:
@@ -81,6 +83,8 @@ flutter:
   assets:
     - .env.example
     - assets/images/app_icon.png
+    - assets/icons/youtube.svg
+    - assets/icons/chrome.svg
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

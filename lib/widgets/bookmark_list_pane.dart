@@ -37,18 +37,25 @@ class BookmarkListPane extends StatefulWidget {
 
 class _BookmarkListPaneState extends State<BookmarkListPane> {
   late final TextEditingController _searchController;
+  late final ScrollController _scrollController;
+  String? _lastSelectedCollectionId;
+  int _lastHandledFocusId = 0;
 
   @override
   void initState() {
     super.initState();
+    final provider = context.read<BookmarkProvider>();
     _searchController = TextEditingController(
-      text: context.read<BookmarkProvider>().searchQuery(widget.section),
+      text: provider.searchQuery(widget.section),
     );
+    _lastSelectedCollectionId = provider.selectedCollectionId(widget.section);
+    _scrollController = ScrollController();
   }
 
   @override
   void dispose() {
     _searchController.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -59,21 +66,86 @@ class _BookmarkListPaneState extends State<BookmarkListPane> {
 
     final visible = bookmarkProvider.visibleItems(widget.section);
     final canReorder = bookmarkProvider.canReorderItems(widget.section);
-    final selectedIds = bookmarkProvider.selectedItemIds;
+    final selectedIds = bookmarkProvider.selectedItemIdsFor(widget.section);
+    final selectedIdsForDrag = selectedIds.isEmpty
+        ? const <String>[]
+        : selectedIds.toList(growable: false);
     final searchQuery = bookmarkProvider.searchQuery(widget.section);
-    final isAllItems =
-        bookmarkProvider.selectedCollectionId(widget.section) == null;
+    final selectedCollectionId = bookmarkProvider.selectedCollectionId(
+      widget.section,
+    );
+    if (_lastSelectedCollectionId != selectedCollectionId) {
+      _lastSelectedCollectionId = selectedCollectionId;
+      if (_scrollController.hasClients) {
+        _scrollController.jumpTo(0);
+      }
+    }
+
+    final isAllItems = selectedCollectionId == null;
     final collectionTitles = isAllItems
-        ? <String, String>{
-            for (final col in bookmarkProvider.collectionsFor(widget.section))
-              col.id: col.title,
-          }
+        ? bookmarkProvider.collectionTitlesFor(widget.section)
         : const <String, String>{};
+    final itemExtent = BookmarkTile.itemExtentFor(
+      context,
+      compact: settings.compactView,
+    );
+    final highlightedItemId = bookmarkProvider.highlightedItemId;
+    final focusReq = bookmarkProvider.pendingFocusRequest;
+    if (focusReq != null &&
+        focusReq.section == widget.section &&
+        focusReq.id != _lastHandledFocusId) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_scrollController.hasClients) return;
+        _lastHandledFocusId = focusReq.id;
+        final targetItemId = focusReq.itemId;
+        if (targetItemId == null) {
+          _scrollController.jumpTo(0);
+          return;
+        }
+        final targetIdx = visible.indexWhere((i) => i.id == targetItemId);
+        if (targetIdx >= 0) {
+          final pos = _scrollController.position;
+          final targetOffset =
+              (targetIdx * itemExtent - pos.viewportDimension * 0.35).clamp(
+                0.0,
+                pos.maxScrollExtent,
+              );
+          _scrollController.jumpTo(targetOffset);
+        }
+      });
+    }
 
     if (_searchController.text != searchQuery) {
       _searchController.value = TextEditingValue(
         text: searchQuery,
         selection: TextSelection.collapsed(offset: searchQuery.length),
+      );
+    }
+
+    Widget buildTile(int index, {required bool reorderable}) {
+      final item = visible[index];
+      return BookmarkTile(
+        key: ValueKey<String>(item.id),
+        item: item,
+        collectionLabel: isAllItems
+            ? collectionTitles[item.collectionId]
+            : null,
+        onSelectCollection: isAllItems
+            ? () => bookmarkProvider.selectCollection(
+                widget.section,
+                item.collectionId,
+              )
+            : null,
+        isSelected: selectedIds.contains(item.id),
+        isHighlighted: highlightedItemId == item.id,
+        selectedIdsForDrag: selectedIdsForDrag,
+        compact: settings.compactView,
+        canReorder: reorderable,
+        reorderIndex: index,
+        onToggleSelect: () => bookmarkProvider.toggleItemSelection(item.id),
+        onEdit: () => widget.onEditItem(item),
+        onMove: () => widget.onMoveItems(<String>[item.id]),
+        onDelete: () => widget.onDeleteItems(<String>[item.id]),
       );
     }
 
@@ -116,80 +188,42 @@ class _BookmarkListPaneState extends State<BookmarkListPane> {
             onReloadFromSource: widget.onReloadFromSource,
             onImportExport: widget.onImportExport,
           );
-          return CustomScrollView(
-            slivers: <Widget>[
-              SliverToBoxAdapter(child: compactHeader),
-              if (visible.isEmpty)
-                const SliverToBoxAdapter(child: _EmptyListPlaceholder())
-              else if (canReorder)
-                SliverPadding(
-                  padding: const EdgeInsets.all(12),
-                  sliver: SliverReorderableList(
-                    itemCount: visible.length,
-                    onReorderItem: (oldIndex, newIndex) => bookmarkProvider
-                        .reorderItems(widget.section, oldIndex, newIndex),
-                    itemBuilder: (context, index) {
-                      final item = visible[index];
-                      return BookmarkTile(
-                        key: ValueKey<String>(item.id),
-                        item: item,
-                        collectionLabel: isAllItems
-                            ? collectionTitles[item.collectionId]
-                            : null,
-                        onSelectCollection: isAllItems
-                            ? () => bookmarkProvider.selectCollection(
-                                widget.section,
-                                item.collectionId,
-                              )
-                            : null,
-                        isSelected: selectedIds.contains(item.id),
-                        selectedIdsForDrag: selectedIds.toList(),
-                        compact: settings.compactView,
-                        canReorder: true,
-                        reorderIndex: index,
-                        onToggleSelect: () =>
-                            bookmarkProvider.toggleItemSelection(item.id),
-                        onEdit: () => widget.onEditItem(item),
-                        onMove: () => widget.onMoveItems(<String>[item.id]),
-                        onDelete: () => widget.onDeleteItems(<String>[item.id]),
-                      );
-                    },
+          return Scrollbar(
+            controller: _scrollController,
+            interactive: true,
+            child: CustomScrollView(
+              controller: _scrollController,
+              slivers: <Widget>[
+                SliverToBoxAdapter(child: compactHeader),
+                if (visible.isEmpty)
+                  const SliverToBoxAdapter(child: _EmptyListPlaceholder())
+                else if (canReorder)
+                  SliverPadding(
+                    padding: const EdgeInsets.all(12),
+                    sliver: SliverReorderableList(
+                      itemCount: visible.length,
+                      onReorderItem: (oldIndex, newIndex) => bookmarkProvider
+                          .reorderItems(widget.section, oldIndex, newIndex),
+                      itemBuilder: (context, index) => SizedBox(
+                        key: ValueKey<String>(visible[index].id),
+                        height: itemExtent,
+                        child: buildTile(index, reorderable: true),
+                      ),
+                    ),
+                  )
+                else
+                  SliverPadding(
+                    padding: const EdgeInsets.all(12),
+                    sliver: SliverFixedExtentList.builder(
+                      itemExtent: itemExtent,
+                      addAutomaticKeepAlives: false,
+                      itemCount: visible.length,
+                      itemBuilder: (context, index) =>
+                          buildTile(index, reorderable: false),
+                    ),
                   ),
-                )
-              else
-                SliverPadding(
-                  padding: const EdgeInsets.all(12),
-                  sliver: SliverList.builder(
-                    itemCount: visible.length,
-                    itemBuilder: (context, index) {
-                      final item = visible[index];
-                      return BookmarkTile(
-                        key: ValueKey<String>(item.id),
-                        item: item,
-                        collectionLabel: isAllItems
-                            ? collectionTitles[item.collectionId]
-                            : null,
-                        onSelectCollection: isAllItems
-                            ? () => bookmarkProvider.selectCollection(
-                                widget.section,
-                                item.collectionId,
-                              )
-                            : null,
-                        isSelected: selectedIds.contains(item.id),
-                        selectedIdsForDrag: selectedIds.toList(),
-                        compact: settings.compactView,
-                        canReorder: false,
-                        reorderIndex: index,
-                        onToggleSelect: () =>
-                            bookmarkProvider.toggleItemSelection(item.id),
-                        onEdit: () => widget.onEditItem(item),
-                        onMove: () => widget.onMoveItems(<String>[item.id]),
-                        onDelete: () => widget.onDeleteItems(<String>[item.id]),
-                      );
-                    },
-                  ),
-                ),
-            ],
+              ],
+            ),
           );
         }
 
@@ -200,71 +234,45 @@ class _BookmarkListPaneState extends State<BookmarkListPane> {
             Expanded(
               child: visible.isEmpty
                   ? const _EmptyListPlaceholder()
-                  : canReorder
-                  ? ReorderableListView.builder(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                      buildDefaultDragHandles: false,
-                      itemCount: visible.length,
-                      onReorderItem: (oldIndex, newIndex) => bookmarkProvider
-                          .reorderItems(widget.section, oldIndex, newIndex),
-                      itemBuilder: (context, index) {
-                        final item = visible[index];
-                        return BookmarkTile(
-                          key: ValueKey<String>(item.id),
-                          item: item,
-                          collectionLabel: isAllItems
-                              ? collectionTitles[item.collectionId]
-                              : null,
-                          onSelectCollection: isAllItems
-                              ? () => bookmarkProvider.selectCollection(
-                                  widget.section,
-                                  item.collectionId,
-                                )
-                              : null,
-                          isSelected: selectedIds.contains(item.id),
-                          selectedIdsForDrag: selectedIds.toList(),
-                          compact: settings.compactView,
-                          canReorder: true,
-                          reorderIndex: index,
-                          onToggleSelect: () =>
-                              bookmarkProvider.toggleItemSelection(item.id),
-                          onEdit: () => widget.onEditItem(item),
-                          onMove: () => widget.onMoveItems(<String>[item.id]),
-                          onDelete: () =>
-                              widget.onDeleteItems(<String>[item.id]),
-                        );
-                      },
-                    )
-                  : ListView.builder(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                      itemCount: visible.length,
-                      itemBuilder: (context, index) {
-                        final item = visible[index];
-                        return BookmarkTile(
-                          key: ValueKey<String>(item.id),
-                          item: item,
-                          collectionLabel: isAllItems
-                              ? collectionTitles[item.collectionId]
-                              : null,
-                          onSelectCollection: isAllItems
-                              ? () => bookmarkProvider.selectCollection(
-                                  widget.section,
-                                  item.collectionId,
-                                )
-                              : null,
-                          isSelected: selectedIds.contains(item.id),
-                          selectedIdsForDrag: selectedIds.toList(),
-                          compact: settings.compactView,
-                          canReorder: false,
-                          reorderIndex: index,
-                          onToggleSelect: () =>
-                              bookmarkProvider.toggleItemSelection(item.id),
-                          onEdit: () => widget.onEditItem(item),
-                          onMove: () => widget.onMoveItems(<String>[item.id]),
-                          onDelete: () =>
-                              widget.onDeleteItems(<String>[item.id]),
-                        );
-                      },
+                  : Scrollbar(
+                      controller: _scrollController,
+                      thumbVisibility: visible.length > 30,
+                      interactive: true,
+                      child: canReorder
+                          ? ReorderableListView.builder(
+                              scrollController: _scrollController,
+                              padding: const EdgeInsets.fromLTRB(
+                                16,
+                                12,
+                                16,
+                                16,
+                              ),
+                              buildDefaultDragHandles: false,
+                              itemExtent: itemExtent,
+                              itemCount: visible.length,
+                              onReorderItem: (oldIndex, newIndex) =>
+                                  bookmarkProvider.reorderItems(
+                                    widget.section,
+                                    oldIndex,
+                                    newIndex,
+                                  ),
+                              itemBuilder: (context, index) =>
+                                  buildTile(index, reorderable: true),
+                            )
+                          : ListView.builder(
+                              controller: _scrollController,
+                              padding: const EdgeInsets.fromLTRB(
+                                16,
+                                12,
+                                16,
+                                16,
+                              ),
+                              itemExtent: itemExtent,
+                              addAutomaticKeepAlives: false,
+                              itemCount: visible.length,
+                              itemBuilder: (context, index) =>
+                                  buildTile(index, reorderable: false),
+                            ),
                     ),
             ),
           ],
@@ -321,7 +329,7 @@ class _BookmarkListHeader extends StatelessWidget {
 
     final stats = bookmarkProvider.statsFor(section);
     final sort = bookmarkProvider.sortMode(section);
-    final selectedIds = bookmarkProvider.selectedItemIds;
+    final selectedIds = bookmarkProvider.selectedItemIdsFor(section);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -423,7 +431,8 @@ class _BookmarkListHeader extends StatelessWidget {
                           ),
                         ),
                       ),
-                      if (sort != BookmarkSort.manual)
+                      if (sort != BookmarkSort.manual &&
+                          searchQuery.trim().isEmpty)
                         TextButton.icon(
                           onPressed: () => bookmarkProvider
                               .applyCurrentSortAsManualOrder(section),

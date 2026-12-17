@@ -43,7 +43,15 @@ void main() {
       expect(eightMonthsInactive.isInactiveBefore(sixMonthsAgo), isTrue);
 
       expect(eighteenMonthsInactive.isInactiveBefore(oneYearAgo), isTrue);
-      expect(noUploads.isInactiveBefore(oneYearAgo), isTrue);
+      expect(noUploads.isInactiveBefore(oneYearAgo), isFalse);
+      expect(
+        noUploads.copyWith(videoCount: 12).isInactiveBefore(oneYearAgo),
+        isFalse,
+      );
+      expect(
+        noUploads.copyWith(videoCount: 0).isInactiveBefore(oneYearAgo),
+        isTrue,
+      );
       expect(noUploads.channelUrl, 'https://www.youtube.com/channel/c4');
     },
   );
@@ -197,4 +205,180 @@ void main() {
     final after = await provider.loadYouTubeSubscriptions(isDemo: true);
     expect(after.length, 2);
   });
+
+  test(
+    'YouTubeApi fetches playlists and Liked Videos in parallel, skips empty playlists, and reports video-weighted progress',
+    () async {
+      final requestedPlaylistIds = <String>[];
+      final dio = Dio();
+      dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) {
+            if (options.path.endsWith('/playlists')) {
+              handler.resolve(
+                Response<Map<String, dynamic>>(
+                  requestOptions: options,
+                  statusCode: 200,
+                  data: <String, dynamic>{
+                    'items': <Map<String, dynamic>>[
+                      <String, dynamic>{
+                        'id': 'PL_EMPTY',
+                        'snippet': <String, dynamic>{
+                          'title': 'Empty List',
+                          'publishedAt': '2026-01-01T00:00:00Z',
+                        },
+                        'contentDetails': <String, dynamic>{'itemCount': 0},
+                      },
+                      <String, dynamic>{
+                        'id': 'PL_ONE',
+                        'snippet': <String, dynamic>{
+                          'title': 'First List',
+                          'publishedAt': '2026-01-02T00:00:00Z',
+                        },
+                        'contentDetails': <String, dynamic>{'itemCount': 2},
+                      },
+                    ],
+                  },
+                ),
+              );
+              return;
+            }
+            if (options.path.endsWith('/playlistItems')) {
+              final pid = options.queryParameters['playlistId'] as String?;
+              final pageToken = options.queryParameters['pageToken'] as String?;
+              if (pid != null) requestedPlaylistIds.add(pid);
+
+              if (pid == 'PL_ONE') {
+                handler.resolve(
+                  Response<Map<String, dynamic>>(
+                    requestOptions: options,
+                    statusCode: 200,
+                    data: <String, dynamic>{
+                      'pageInfo': <String, dynamic>{'totalResults': 2},
+                      'items': <Map<String, dynamic>>[
+                        <String, dynamic>{
+                          'id': 'it_1',
+                          'snippet': <String, dynamic>{
+                            'title': 'Video 1',
+                            'position': 0,
+                            'publishedAt': '2026-01-03T00:00:00Z',
+                            'resourceId': <String, dynamic>{'videoId': 'v1111111111'},
+                          },
+                        },
+                        <String, dynamic>{
+                          'id': 'it_2',
+                          'snippet': <String, dynamic>{
+                            'title': 'Video 2',
+                            'position': 1,
+                            'publishedAt': '2026-01-04T00:00:00Z',
+                            'resourceId': <String, dynamic>{'videoId': 'v2222222222'},
+                          },
+                        },
+                      ],
+                    },
+                  ),
+                );
+                return;
+              }
+
+              if (pid == 'LL' && pageToken == null) {
+                handler.resolve(
+                  Response<Map<String, dynamic>>(
+                    requestOptions: options,
+                    statusCode: 200,
+                    data: <String, dynamic>{
+                      'nextPageToken': 'PAGE_2',
+                      'pageInfo': <String, dynamic>{'totalResults': 3},
+                      'items': <Map<String, dynamic>>[
+                        <String, dynamic>{
+                          'id': 'lk_1',
+                          'snippet': <String, dynamic>{
+                            'title': 'Liked 1',
+                            'position': 0,
+                            'publishedAt': '2026-01-05T00:00:00Z',
+                            'resourceId': <String, dynamic>{'videoId': 'l1111111111'},
+                          },
+                        },
+                        <String, dynamic>{
+                          'id': 'lk_2',
+                          'snippet': <String, dynamic>{
+                            'title': 'Liked 2',
+                            'position': 1,
+                            'publishedAt': '2026-01-06T00:00:00Z',
+                            'resourceId': <String, dynamic>{'videoId': 'l2222222222'},
+                          },
+                        },
+                      ],
+                    },
+                  ),
+                );
+                return;
+              }
+
+              if (pid == 'LL' && pageToken == 'PAGE_2') {
+                handler.resolve(
+                  Response<Map<String, dynamic>>(
+                    requestOptions: options,
+                    statusCode: 200,
+                    data: <String, dynamic>{
+                      'pageInfo': <String, dynamic>{'totalResults': 3},
+                      'items': <Map<String, dynamic>>[
+                        <String, dynamic>{
+                          'id': 'lk_3',
+                          'snippet': <String, dynamic>{
+                            'title': 'Liked 3',
+                            'position': 2,
+                            'publishedAt': '2026-01-07T00:00:00Z',
+                            'resourceId': <String, dynamic>{'videoId': 'l3333333333'},
+                          },
+                        },
+                      ],
+                    },
+                  ),
+                );
+                return;
+              }
+            }
+            handler.reject(DioException(requestOptions: options));
+          },
+        ),
+      );
+
+      final progressEvents = <({String title, int loaded, int total, int done, int totalPl})>[];
+      final api = YouTubeApi(dio: dio);
+      final result = await api.fetchAllPlaylistsAndItems(
+        likesPlaylistId: 'LL',
+        onProgress: ({
+          required playlistTitle,
+          required loadedVideos,
+          required totalVideos,
+          required completedPlaylists,
+          required totalPlaylists,
+        }) {
+          progressEvents.add((
+            title: playlistTitle,
+            loaded: loadedVideos,
+            total: totalVideos,
+            done: completedPlaylists,
+            totalPl: totalPlaylists,
+          ));
+        },
+      );
+
+      expect(requestedPlaylistIds, isNot(contains('PL_EMPTY')));
+      expect(requestedPlaylistIds, containsAll(<String>['PL_ONE', 'LL']));
+      expect(result.collections.length, 3);
+      expect(result.collections.last.title, 'Liked Videos');
+      expect(result.items.length, 5);
+
+      expect(progressEvents, isNotEmpty);
+      expect(progressEvents.last.loaded, 5);
+      expect(progressEvents.last.total, 5);
+      expect(progressEvents.last.done, 3);
+      expect(progressEvents.last.totalPl, 3);
+      // Intermediate events while unfinished never falsely hit 100%.
+      final midEvents = progressEvents.where((e) => e.done < e.totalPl);
+      expect(midEvents.every((e) => e.loaded < e.total), isTrue);
+    },
+  );
 }

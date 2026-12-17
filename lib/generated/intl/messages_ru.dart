@@ -20,63 +20,91 @@ typedef String MessageIfAbsent(String messageStr, List<dynamic> args);
 class MessageLookup extends MessageLookupByLibrary {
   String get localeName => 'ru';
 
-  static String m0(title) =>
+  static String m0(detail) => "Обновление: ${detail}";
+
+  static String m1(count) => "Обновлено из источника (изменений: ${count})";
+
+  static String m2(title) =>
       "Коллекция «${title}» и все вложенные элементы будут удалены из рабочей копии (до нажатия «Сохранить и синхронизировать» удаление можно отменить).";
 
-  static String m1(count) => "Удалить записей (${count}) из рабочей копии?";
+  static String m3(count) => "Удалить записей (${count}) из рабочей копии?";
 
-  static String m2(collections, items) =>
+  static String m4(count) => "Связей: ${count}";
+
+  static String m5(count) => "Найдено: ${count}";
+
+  static String m6(nodes, edges) => "${nodes} узлов • ${edges} связей";
+
+  static String m7(shown, total) => "Показано ${shown} из ${total}";
+
+  static String m8(collections, items) =>
       "Загружено в рабочую копию: ${collections} колл., ${items} зап.";
 
-  static String m3(count) => "Отписка выполнена для каналов: ${count}";
+  static String m9(count) => "Отписка выполнена для каналов: ${count}";
 
-  static String m4(date) => "Последнее видео: ${date}";
+  static String m10(date) => "Последнее видео: ${date}";
 
-  static String m5(months) => "${months} мес.";
+  static String m11(months) => "${months} мес.";
 
-  static String m6(years) => "${years} г.";
+  static String m12(years) => "${years} г.";
 
-  static String m7(checked, total) =>
+  static String m13(checked, total) =>
       "Проверка каналов: ${checked} из ${total}…";
 
-  static String m8(inactive, total) => "Неактивных: ${inactive} из ${total}";
+  static String m14(inactive, total) => "Неактивных: ${inactive} из ${total}";
 
-  static String m9(count) => "Отписаться (${count})";
+  static String m15(count) => "Отписаться (${count})";
 
-  static String m10(done, total) => "Отписка: ${done} из ${total}…";
+  static String m16(done, total) => "Отписка: ${done} из ${total}…";
 
-  static String m11(profile) => "Профиль Chrome: ${profile}";
+  static String m17(title) => "Неверная ссылка на видео YouTube «${title}».";
 
-  static String m12(count, target) =>
+  static String m18(profile) => "Профиль Chrome: ${profile}";
+
+  static String m19(count, target) =>
       "Будет объединено источников: ${count} → «${target}» (дубликаты будут пропущены)";
 
-  static String m13(count) => "Переместить (${count})";
+  static String m20(count) => "Переместить (${count})";
 
-  static String m14(added, updated, moved, reordered, deleted) =>
+  static String m21(added, updated, moved, reordered, deleted) =>
       "+${added} доб., ~${updated} изм., ⇄${moved} перем., ↕${reordered} сорт., −${deleted} удал.";
 
-  static String m15(count) => "Несохранённые изменения: ${count}";
+  static String m22(count) => "Несохранённые изменения: ${count}";
 
-  static String m16(count) =>
+  static String m23(count) =>
       "Применено к черновику (${count}). Нажмите «Сохранить и синхронизировать» или «Отменить».";
 
-  static String m17(count) => "Найдено задач: ${count}";
+  static String m24(count) => "Найдено объектов: ${count}";
 
-  static String m18(name) => "Область: ${name}";
+  static String m25(name) => "Область: ${name}";
 
-  static String m19(count) => "Выбрано: ${count}";
+  static String m26(count) => "Выбрано: ${count}";
 
-  static String m20(count) => "Коллекций: ${count}";
+  static String m27(profile, count) =>
+      "Профиль: ${profile} • ${count} закладок";
 
-  static String m21(from, to) => "Даты: ${from} — ${to}";
+  static String m28(profile) => "Профиль: ${profile}";
 
-  static String m22(visible, total) => "Показано: ${visible} из ${total}";
+  static String m29(title, current, total, videos) =>
+      "Плейлист «${title}» (${current} из ${total}) • ${videos} видео";
 
-  static String m23(count) => "Записей: ${count}";
+  static String m30(title, current, total) =>
+      "Плейлист «${title}» (${current} из ${total})";
 
-  static String m24(error) => "Ошибка синхронизации: ${error}";
+  static String m31(title, loaded, totalVideos, playlists) =>
+      "«${title}» • ${loaded} из ${totalVideos} видео (${playlists} пл.)";
 
-  static String m25(channel) => "Канал YouTube: ${channel}";
+  static String m32(count) => "Коллекций: ${count}";
+
+  static String m33(from, to) => "Даты: ${from} — ${to}";
+
+  static String m34(visible, total) => "Показано: ${visible} из ${total}";
+
+  static String m35(count) => "Записей: ${count}";
+
+  static String m36(error) => "Ошибка синхронизации: ${error}";
+
+  static String m37(channel) => "Канал YouTube: ${channel}";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
@@ -84,13 +112,13 @@ class MessageLookup extends MessageLookupByLibrary {
       "Аккаунт Google",
     ),
     "actionCleanUrlsDesc": MessageLookupByLibrary.simpleMessage(
-      "Удаляет utm_*, fbclid, gclid, si и служебные параметры плейлистов в URL.",
+      "Удаляет utm_*, fbclid, gclid, si, ref и другие метки.",
     ),
     "actionCleanUrlsTitle": MessageLookupByLibrary.simpleMessage(
       "Очистить ссылки от трекинг-меток",
     ),
     "actionDuplicateBookmarksDesc": MessageLookupByLibrary.simpleMessage(
-      "Находит одинаковые ссылки (без учёта UTM-меток и завершающего слэша) и удаляет копии.",
+      "В режиме «Все» ищет повторы и в разных папках. Сохраняет первую ссылку по порядку.",
     ),
     "actionDuplicateBookmarksTitle": MessageLookupByLibrary.simpleMessage(
       "Удалить дубликаты закладок",
@@ -114,7 +142,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Удалить пустые плейлисты",
     ),
     "actionInactiveSubsDesc": MessageLookupByLibrary.simpleMessage(
-      "Находит каналы, на которых не выходили видео год и дольше (срок настраивается), и позволяет отписаться.",
+      "Подписки всего аккаунта. После подтверждения отписка сразу применяется в YouTube.",
     ),
     "actionInactiveSubsTitle": MessageLookupByLibrary.simpleMessage(
       "Удалить неактивные подписки",
@@ -143,17 +171,23 @@ class MessageLookup extends MessageLookupByLibrary {
     "actionMergePlaylistsTitle": MessageLookupByLibrary.simpleMessage(
       "Объединить дубликаты плейлистов",
     ),
+    "actionSimplifyVideosDesc": MessageLookupByLibrary.simpleMessage(
+      "Оставляет только ID видео. Время начала и привязка к плейлисту будут удалены из ссылок.",
+    ),
+    "actionSimplifyVideosTitle": MessageLookupByLibrary.simpleMessage(
+      "Упростить ссылки на видео",
+    ),
     "actionSortByChannelDesc": MessageLookupByLibrary.simpleMessage(
       "Сортирует видео внутри плейлистов по каналу (А–Я) и дате и закрепляет ручной порядок.",
     ),
     "actionSortByChannelTitle": MessageLookupByLibrary.simpleMessage(
-      "Разложить по каналам",
+      "Сортировать по каналу",
     ),
     "actionSortByDomainDesc": MessageLookupByLibrary.simpleMessage(
       "Группирует закладки в папках по сайту и названию и закрепляет ручной порядок.",
     ),
     "actionSortByDomainTitle": MessageLookupByLibrary.simpleMessage(
-      "Разложить по доменам",
+      "Сортировать по домену",
     ),
     "actionUnavailableVideosDesc": MessageLookupByLibrary.simpleMessage(
       "Находит Deleted video, Private video и недоступные ролики в выбранной области.",
@@ -162,7 +196,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Удалить недоступные видео",
     ),
     "actionUpgradeHttpsDesc": MessageLookupByLibrary.simpleMessage(
-      "Обновляет устаревшие http:// ссылки на https://, не трогая localhost и локальные адреса.",
+      "Меняет только протокол. Поддержка HTTPS на сайте не проверяется.",
     ),
     "actionUpgradeHttpsTitle": MessageLookupByLibrary.simpleMessage(
       "Перевести HTTP на HTTPS",
@@ -180,13 +214,36 @@ class MessageLookup extends MessageLookupByLibrary {
     "applySortAsManual": MessageLookupByLibrary.simpleMessage(
       "Закрепить текущий порядок",
     ),
+    "bgSyncApplyFresh": MessageLookupByLibrary.simpleMessage("Применить"),
+    "bgSyncDismiss": MessageLookupByLibrary.simpleMessage("Скрыть"),
+    "bgSyncFailed": MessageLookupByLibrary.simpleMessage(
+      "Не удалось обновить в фоне (показан кэш)",
+    ),
+    "bgSyncPendingConflict": MessageLookupByLibrary.simpleMessage(
+      "Есть свежие данные (несохранённые правки сохранены)",
+    ),
+    "bgSyncRefreshing": MessageLookupByLibrary.simpleMessage(
+      "Обновление закладок в фоне…",
+    ),
+    "bgSyncRefreshingDetail": m0,
+    "bgSyncRetry": MessageLookupByLibrary.simpleMessage("Повторить"),
+    "bgSyncUpToDate": MessageLookupByLibrary.simpleMessage(
+      "Актуально (проверено с кэшем)",
+    ),
+    "bgSyncUpdated": m1,
     "cancel": MessageLookupByLibrary.simpleMessage("Отмена"),
     "cancelChanges": MessageLookupByLibrary.simpleMessage("Отменить"),
     "changesReverted": MessageLookupByLibrary.simpleMessage(
       "Изменения отменены, восстановлено исходное состояние",
     ),
+    "changesSavedChromeRestartHint": MessageLookupByLibrary.simpleMessage(
+      "Изменения сохранены в файл профиля Chrome. Перезапустите Chrome, чтобы он подхватил обновления.",
+    ),
     "changesSavedSuccess": MessageLookupByLibrary.simpleMessage(
       "Изменения сохранены и синхронизированы",
+    ),
+    "chromeFileChanged": MessageLookupByLibrary.simpleMessage(
+      "Файл закладок Chrome изменился. Перед сохранением заново загрузите профиль.",
     ),
     "clearSearch": MessageLookupByLibrary.simpleMessage("Очистить поиск"),
     "clearSelection": MessageLookupByLibrary.simpleMessage("Сбросить выбор"),
@@ -195,12 +252,51 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "collapseFolder": MessageLookupByLibrary.simpleMessage("Свернуть папку"),
     "collectionLabel": MessageLookupByLibrary.simpleMessage("Коллекция"),
+    "collectionSortCreatedAsc": MessageLookupByLibrary.simpleMessage(
+      "Дата создания (сначала старые)",
+    ),
+    "collectionSortCreatedDesc": MessageLookupByLibrary.simpleMessage(
+      "Дата создания (сначала новые)",
+    ),
+    "collectionSortItemCountAsc": MessageLookupByLibrary.simpleMessage(
+      "Меньше элементов",
+    ),
+    "collectionSortItemCountDesc": MessageLookupByLibrary.simpleMessage(
+      "Больше элементов",
+    ),
+    "collectionSortLatestItemAsc": MessageLookupByLibrary.simpleMessage(
+      "Последняя добавленная запись (сначала старые)",
+    ),
+    "collectionSortLatestItemDesc": MessageLookupByLibrary.simpleMessage(
+      "Последняя добавленная запись (сначала новые)",
+    ),
+    "collectionSortLatestPublishedDesc": MessageLookupByLibrary.simpleMessage(
+      "Дата публикации последнего видео",
+    ),
+    "collectionSortLockManual": MessageLookupByLibrary.simpleMessage(
+      "Закрепить как ручной порядок",
+    ),
+    "collectionSortManual": MessageLookupByLibrary.simpleMessage(
+      "Ручной порядок",
+    ),
+    "collectionSortResetManual": MessageLookupByLibrary.simpleMessage(
+      "Сбросить в ручной порядок",
+    ),
+    "collectionSortTitleAsc": MessageLookupByLibrary.simpleMessage(
+      "Название: А → Я",
+    ),
+    "collectionSortTitleDesc": MessageLookupByLibrary.simpleMessage(
+      "Название: Я → А",
+    ),
+    "collectionSortTooltip": MessageLookupByLibrary.simpleMessage(
+      "Сортировка списка",
+    ),
     "compactView": MessageLookupByLibrary.simpleMessage("Компактный вид"),
     "compactViewSetting": MessageLookupByLibrary.simpleMessage(
       "Компактный режим списков",
     ),
-    "confirmDeleteCollectionBody": m0,
-    "confirmDeleteItemsBody": m1,
+    "confirmDeleteCollectionBody": m2,
+    "confirmDeleteItemsBody": m3,
     "confirmDeleteTitle": MessageLookupByLibrary.simpleMessage(
       "Удалить выбранное?",
     ),
@@ -259,6 +355,52 @@ class MessageLookup extends MessageLookupByLibrary {
       "Заполнить с YouTube",
     ),
     "folders": MessageLookupByLibrary.simpleMessage("Папки"),
+    "graphAutoRotate3d": MessageLookupByLibrary.simpleMessage(
+      "Автовращение 3D",
+    ),
+    "graphConnectionsCount": m4,
+    "graphEmptySubtitle": MessageLookupByLibrary.simpleMessage(
+      "Подключите YouTube или импортируйте закладки Chrome, чтобы увидеть дерево связей.",
+    ),
+    "graphEmptyTitle": MessageLookupByLibrary.simpleMessage("Граф пока пуст"),
+    "graphFilterAll": MessageLookupByLibrary.simpleMessage("Все"),
+    "graphLegendCollection": MessageLookupByLibrary.simpleMessage(
+      "Папка / плейлист",
+    ),
+    "graphLegendCrossLink": MessageLookupByLibrary.simpleMessage("Связь"),
+    "graphLegendItem": MessageLookupByLibrary.simpleMessage("Элемент"),
+    "graphLegendRoot": MessageLookupByLibrary.simpleMessage("Закладки"),
+    "graphMatchesCount": m5,
+    "graphMode2d": MessageLookupByLibrary.simpleMessage("2D схема"),
+    "graphMode2dShort": MessageLookupByLibrary.simpleMessage("2D"),
+    "graphMode3d": MessageLookupByLibrary.simpleMessage("3D граф"),
+    "graphMode3dShort": MessageLookupByLibrary.simpleMessage("3D"),
+    "graphNodeLimit": MessageLookupByLibrary.simpleMessage("Лимит узлов"),
+    "graphOpenInSection": MessageLookupByLibrary.simpleMessage(
+      "Открыть в списке",
+    ),
+    "graphOpenLink": MessageLookupByLibrary.simpleMessage("Открыть ссылку"),
+    "graphRelayout": MessageLookupByLibrary.simpleMessage(
+      "Пересчитать раскладку",
+    ),
+    "graphResetView": MessageLookupByLibrary.simpleMessage("Сбросить камеру"),
+    "graphSearchHint": MessageLookupByLibrary.simpleMessage(
+      "Поиск по закладкам и папкам",
+    ),
+    "graphSettingsTitle": MessageLookupByLibrary.simpleMessage(
+      "Настройки графа",
+    ),
+    "graphShowItems": MessageLookupByLibrary.simpleMessage(
+      "Показывать закладки и видео",
+    ),
+    "graphShowLabels": MessageLookupByLibrary.simpleMessage("Подписи узлов"),
+    "graphShowRelations": MessageLookupByLibrary.simpleMessage(
+      "Связи (каналы, домены, теги, дубли)",
+    ),
+    "graphStatsSummary": m6,
+    "graphTruncatedHint": m7,
+    "graphZoomIn": MessageLookupByLibrary.simpleMessage("Приблизить"),
+    "graphZoomOut": MessageLookupByLibrary.simpleMessage("Отдалить"),
     "importAction": MessageLookupByLibrary.simpleMessage("Импорт / Экспорт"),
     "importChromeJsonFile": MessageLookupByLibrary.simpleMessage(
       "Выбрать файл Chrome Bookmarks (JSON)",
@@ -287,7 +429,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "importYouTubeTitle": MessageLookupByLibrary.simpleMessage(
       "Импорт YouTube",
     ),
-    "importedSuccess": m2,
+    "importedSuccess": m8,
     "inactiveSubsBadgeDefault": MessageLookupByLibrary.simpleMessage("1 г.+"),
     "inactiveSubsCustomMonthsLabel": MessageLookupByLibrary.simpleMessage(
       "Срок (мес.)",
@@ -295,8 +437,11 @@ class MessageLookup extends MessageLookupByLibrary {
     "inactiveSubsDialogTitle": MessageLookupByLibrary.simpleMessage(
       "Неактивные подписки YouTube",
     ),
-    "inactiveSubsDoneSnack": m3,
-    "inactiveSubsLastUpload": m4,
+    "inactiveSubsDoneSnack": m9,
+    "inactiveSubsImmediate": MessageLookupByLibrary.simpleMessage(
+      "Отписка сразу применяется в YouTube. Отмена изменений в приложении не вернёт подписки.",
+    ),
+    "inactiveSubsLastUpload": m10,
     "inactiveSubsLoading": MessageLookupByLibrary.simpleMessage(
       "Загрузка списка подписок…",
     ),
@@ -308,22 +453,23 @@ class MessageLookup extends MessageLookupByLibrary {
       "Нет опубликованных видео",
     ),
     "inactiveSubsNoneFound": MessageLookupByLibrary.simpleMessage(
-      "Все каналы выкладывали видео в выбранный период.",
+      "Неактивных каналов среди проверенных не найдено.",
     ),
     "inactiveSubsOpenChannelTooltip": MessageLookupByLibrary.simpleMessage(
       "Открыть канал в YouTube",
     ),
-    "inactiveSubsPresetMonths": m5,
-    "inactiveSubsPresetYears": m6,
-    "inactiveSubsScanning": m7,
-    "inactiveSubsSummary": m8,
-    "inactiveSubsUnsubscribeButton": m9,
-    "inactiveSubsUnsubscribing": m10,
+    "inactiveSubsPresetMonths": m11,
+    "inactiveSubsPresetYears": m12,
+    "inactiveSubsScanning": m13,
+    "inactiveSubsSummary": m14,
+    "inactiveSubsUnsubscribeButton": m15,
+    "inactiveSubsUnsubscribing": m16,
+    "invalidYouTubeVideo": m17,
     "languageEn": MessageLookupByLibrary.simpleMessage("English"),
     "languageLabel": MessageLookupByLibrary.simpleMessage("Язык"),
     "languageRu": MessageLookupByLibrary.simpleMessage("Русский"),
     "languageSystem": MessageLookupByLibrary.simpleMessage("Системный"),
-    "linkedChromeProfile": m11,
+    "linkedChromeProfile": m18,
     "loginCapabilitiesHint": MessageLookupByLibrary.simpleMessage(
       "После входа разделы YouTube и Chrome активируются автоматически — в зависимости от того, какие данные найдены у вашего Google-аккаунта.",
     ),
@@ -343,16 +489,17 @@ class MessageLookup extends MessageLookupByLibrary {
       "Плейлисты-источники (выберите 1 или более)",
     ),
     "mergeDialogSubmit": MessageLookupByLibrary.simpleMessage("Объединить"),
-    "mergeDialogSummary": m12,
+    "mergeDialogSummary": m19,
     "mergeDialogTargetFolderLabel": MessageLookupByLibrary.simpleMessage(
       "Целевая папка (куда объединить)",
     ),
     "mergeDialogTargetPlaylistLabel": MessageLookupByLibrary.simpleMessage(
       "Целевой плейлист (куда объединить)",
     ),
-    "moveItemsTitle": m13,
+    "moveItemsTitle": m20,
     "moveToAction": MessageLookupByLibrary.simpleMessage("Переместить в..."),
     "navChrome": MessageLookupByLibrary.simpleMessage("Chrome"),
+    "navGraph": MessageLookupByLibrary.simpleMessage("Граф"),
     "navSettings": MessageLookupByLibrary.simpleMessage("Настройки"),
     "navYouTube": MessageLookupByLibrary.simpleMessage("YouTube"),
     "newFolderTitle": MessageLookupByLibrary.simpleMessage("Новая папка"),
@@ -371,25 +518,25 @@ class MessageLookup extends MessageLookupByLibrary {
     "pasteUrlsLabel": MessageLookupByLibrary.simpleMessage(
       "Вставить ссылки YouTube (по одной на строку или «Название | URL»)",
     ),
-    "pendingChangesSummary": m14,
-    "pendingChangesTitle": m15,
+    "pendingChangesSummary": m21,
+    "pendingChangesTitle": m22,
     "playlists": MessageLookupByLibrary.simpleMessage("Плейлисты"),
     "publishedPrefix": MessageLookupByLibrary.simpleMessage("Опубликовано"),
     "quickActionsAllClean": MessageLookupByLibrary.simpleMessage(
       "Всё в порядке",
     ),
     "quickActionsChoose": MessageLookupByLibrary.simpleMessage("Выбрать…"),
-    "quickActionsDoneSnack": m16,
-    "quickActionsIssuesFound": m17,
+    "quickActionsDoneSnack": m23,
+    "quickActionsIssuesFound": m24,
     "quickActionsRun": MessageLookupByLibrary.simpleMessage("Выполнить"),
     "quickActionsScan": MessageLookupByLibrary.simpleMessage("Проверить…"),
     "quickActionsScopeAll": MessageLookupByLibrary.simpleMessage(
       "Область: все элементы",
     ),
-    "quickActionsScopeCollection": m18,
+    "quickActionsScopeCollection": m25,
     "quickActionsSelect": MessageLookupByLibrary.simpleMessage("Выделить"),
     "quickActionsStagedNote": MessageLookupByLibrary.simpleMessage(
-      "Все действия применяются к черновику — вы сможете сохранить или отменить их сверху.",
+      "Изменения закладок и плейлистов можно проверить и отменить до сохранения.",
     ),
     "quickActionsTitle": MessageLookupByLibrary.simpleMessage(
       "Быстрые сценарии",
@@ -435,7 +582,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Раздел YouTube отключён",
     ),
     "selectAll": MessageLookupByLibrary.simpleMessage("Выбрать все"),
-    "selectedCount": m19,
+    "selectedCount": m26,
     "signInWithGoogle": MessageLookupByLibrary.simpleMessage(
       "Войти через Google",
     ),
@@ -452,10 +599,24 @@ class MessageLookup extends MessageLookupByLibrary {
     "sortSourceAsc": MessageLookupByLibrary.simpleMessage("По каналу / домену"),
     "sortTitleAsc": MessageLookupByLibrary.simpleMessage("По названию (А–Я)"),
     "sortTitleDesc": MessageLookupByLibrary.simpleMessage("По названию (Я–А)"),
-    "statsCollections": m20,
-    "statsDateSpan": m21,
-    "statsFiltered": m22,
-    "statsItems": m23,
+    "startupImportedChromeCount": m27,
+    "startupImportingChromeProfile": m28,
+    "startupImportingPlaylist": m29,
+    "startupImportingPlaylistStart": m30,
+    "startupImportingVideos": m31,
+    "startupLoadingChrome": MessageLookupByLibrary.simpleMessage(
+      "Чтение закладок Chrome…",
+    ),
+    "startupLoadingYouTube": MessageLookupByLibrary.simpleMessage(
+      "Загрузка плейлистов YouTube…",
+    ),
+    "startupRestoringSession": MessageLookupByLibrary.simpleMessage(
+      "Восстановление сессии…",
+    ),
+    "statsCollections": m32,
+    "statsDateSpan": m33,
+    "statsFiltered": m34,
+    "statsItems": m35,
     "subtitleChannelLabel": MessageLookupByLibrary.simpleMessage("Канал"),
     "subtitleDomainLabel": MessageLookupByLibrary.simpleMessage(
       "Домен / Источник",
@@ -463,7 +624,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "switchYouTubeAccount": MessageLookupByLibrary.simpleMessage(
       "Выбрать другой аккаунт / канал YouTube",
     ),
-    "syncFailedError": m24,
+    "syncFailedError": m36,
     "tagsLabel": MessageLookupByLibrary.simpleMessage("Теги (через запятую)"),
     "targetCollectionLabel": MessageLookupByLibrary.simpleMessage(
       "Целевая коллекция",
@@ -499,9 +660,18 @@ class MessageLookup extends MessageLookupByLibrary {
     "watchLaterUnavailableTitle": MessageLookupByLibrary.simpleMessage(
       "«Смотреть позже» ограничено политикой Google",
     ),
-    "youtubeChannelLabel": m25,
+    "youtubeChannelLabel": m37,
+    "youtubeMissingId": MessageLookupByLibrary.simpleMessage(
+      "Нет идентификатора YouTube. Обновите раздел из источника перед повторной попыткой.",
+    ),
     "youtubeMultiAccountHint": MessageLookupByLibrary.simpleMessage(
       "Если у вас несколько каналов YouTube (или Brand Account), нажмите «Выбрать другой аккаунт / канал YouTube» и выберите нужный канал на экране Google.",
+    ),
+    "youtubePartialSync": MessageLookupByLibrary.simpleMessage(
+      "Часть изменений уже сохранена в YouTube. Отмена затронет только оставшийся черновик.",
+    ),
+    "youtubeWriteUnknown": MessageLookupByLibrary.simpleMessage(
+      "YouTube не подтвердил запись. Обновите раздел из источника и проверьте результат перед дальнейшими изменениями. При обновлении несохранённые правки будут потеряны.",
     ),
   };
 }

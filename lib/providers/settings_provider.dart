@@ -7,16 +7,19 @@ class SettingsProvider extends ChangeNotifier {
   static const _themeKey = 'bm_theme_mode';
   static const _localeKey = 'bm_locale_code';
   static const _compactKey = 'bm_compact_view';
+  static const _collectionPaneWidthKey = 'bm_collection_pane_width';
 
   final SharedPreferences? _prefs;
 
   ThemeMode _themeMode = ThemeMode.system;
   Locale? _locale;
   bool _compactView = false;
+  double? _collectionPaneWidth;
 
   ThemeMode get themeMode => _themeMode;
   Locale? get locale => _locale;
   bool get compactView => _compactView;
+  double? get collectionPaneWidth => _collectionPaneWidth;
 
   Future<void> initialize() async {
     final prefs = _prefs ?? await SharedPreferences.getInstance();
@@ -31,6 +34,7 @@ class SettingsProvider extends ChangeNotifier {
     }
 
     _compactView = prefs.getBool(_compactKey) ?? false;
+    _collectionPaneWidth = prefs.getDouble(_collectionPaneWidthKey);
     notifyListeners();
   }
 
@@ -60,5 +64,17 @@ class SettingsProvider extends ChangeNotifier {
     notifyListeners();
     final prefs = _prefs ?? await SharedPreferences.getInstance();
     await prefs.setBool(_compactKey, value);
+  }
+
+  Future<void> setCollectionPaneWidth(double? width) async {
+    if (_collectionPaneWidth == width) return;
+    _collectionPaneWidth = width;
+    notifyListeners();
+    final prefs = _prefs ?? await SharedPreferences.getInstance();
+    if (width == null) {
+      await prefs.remove(_collectionPaneWidthKey);
+    } else {
+      await prefs.setDouble(_collectionPaneWidthKey, width);
+    }
   }
 }

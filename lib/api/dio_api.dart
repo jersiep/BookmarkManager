@@ -35,8 +35,9 @@ class DioApi {
                 final retryResponse = await this.dio.fetch<dynamic>(opts);
                 handler.resolve(retryResponse);
                 return;
-              } catch (_) {
-                // Fall through to original error handler.
+              } on DioException catch (retryError) {
+                handler.next(retryError);
+                return;
               }
             }
           }

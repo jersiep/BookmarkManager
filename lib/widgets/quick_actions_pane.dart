@@ -104,6 +104,18 @@ class QuickActionsPane extends StatelessWidget {
       onInactiveSubs: openInactiveSubsDialog,
     );
 
+    final actions = [
+      for (final spec in cards)
+        if (spec.count > 0 || spec.alwaysEnabled)
+          _QuickActionCard(
+            spec: spec,
+            onSelectItems: spec.matchingItemIds.isEmpty
+                ? null
+                : () => provider.selectItemsByIds(spec.matchingItemIds),
+            onRun: spec.customOnRun ?? () => runAction(spec.id!),
+          ),
+    ];
+
     final headerSection = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -207,21 +219,7 @@ class QuickActionsPane extends StatelessWidget {
               headerSection,
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Column(
-                  children: <Widget>[
-                    for (final spec in cards)
-                      _QuickActionCard(
-                        spec: spec,
-                        onSelectItems: spec.matchingItemIds.isNotEmpty
-                            ? () => provider.selectItemsByIds(
-                                spec.matchingItemIds,
-                              )
-                            : null,
-                        onRun: spec.customOnRun ?? () => runAction(spec.id!),
-                      ),
-                    footerNote,
-                  ],
-                ),
+                child: Column(children: <Widget>[...actions, footerNote]),
               ),
             ],
           );
@@ -234,18 +232,7 @@ class QuickActionsPane extends StatelessWidget {
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-                children: <Widget>[
-                  for (final spec in cards)
-                    _QuickActionCard(
-                      spec: spec,
-                      onSelectItems: spec.matchingItemIds.isNotEmpty
-                          ? () =>
-                                provider.selectItemsByIds(spec.matchingItemIds)
-                          : null,
-                      onRun: spec.customOnRun ?? () => runAction(spec.id!),
-                    ),
-                  footerNote,
-                ],
+                children: <Widget>[...actions, footerNote],
               ),
             ),
           ],
@@ -315,8 +302,8 @@ class QuickActionsPane extends StatelessWidget {
         _QuickActionSpec(
           id: CleanupActionId.cleanTrackingUrls,
           icon: Icons.cleaning_services_outlined,
-          title: l10n.actionCleanUrlsTitle,
-          description: l10n.actionCleanUrlsDesc,
+          title: l10n.actionSimplifyVideosTitle,
+          description: l10n.actionSimplifyVideosDesc,
           count: analysis.cleanableUrls.length,
           matchingItemIds: analysis.cleanableUrls.keys.toList(),
         ),
@@ -433,9 +420,7 @@ class _QuickActionCard extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final hasMatches = spec.count > 0;
-    final canRun = spec.alwaysEnabled || hasMatches;
-    final badgeText =
-        spec.customBadgeText ?? (hasMatches ? '${spec.count}' : '✓');
+    final badgeText = spec.customBadgeText ?? '${spec.count}';
 
     final badgeBg = !hasMatches
         ? colorScheme.surfaceContainerHighest
@@ -539,7 +524,7 @@ class _QuickActionCard extends StatelessWidget {
                     ),
                   if (spec.isDestructiveAccent)
                     FilledButton(
-                      onPressed: canRun ? onRun : null,
+                      onPressed: onRun,
                       style: FilledButton.styleFrom(
                         visualDensity: VisualDensity.compact,
                       ),
@@ -547,7 +532,7 @@ class _QuickActionCard extends StatelessWidget {
                     )
                   else
                     FilledButton.tonal(
-                      onPressed: canRun ? onRun : null,
+                      onPressed: onRun,
                       style: FilledButton.styleFrom(
                         visualDensity: VisualDensity.compact,
                       ),
