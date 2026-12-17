@@ -1,6 +1,7 @@
 import '../models/bookmark_collection.dart';
 import '../models/bookmark_item.dart';
 import '../models/bookmark_section.dart';
+import '../models/youtube_subscription.dart';
 import '../utils/url_utils.dart';
 
 class DemoWorkspaceService {
@@ -145,6 +146,19 @@ class DemoWorkspaceService {
         externalId: 'UExfREVNT19TWVNURU1TXzI',
       ),
       BookmarkItem(
+        id: 'demo_yt_deleted',
+        section: BookmarkSection.youtube,
+        collectionId: 'demo_yt_systems',
+        title: 'Deleted video',
+        url: UrlUtils.youtubeWatchUrl('dElEtEd0001'),
+        subtitle: 'YouTube',
+        notes: 'This video is unavailable.',
+        order: 2,
+        addedAt: DateTime.utc(2026, 4, 15, 9, 0),
+        updatedAt: DateTime.utc(2026, 4, 15, 9, 0),
+        externalId: 'UExfREVNT19TWVNURU1TXzNfREVMRVRFRA',
+      ),
+      BookmarkItem(
         id: 'demo_yt_6',
         section: BookmarkSection.youtube,
         collectionId: 'demo_yt_watch_later',
@@ -275,6 +289,76 @@ class DemoWorkspaceService {
         addedAt: DateTime.utc(2026, 9, 2, 22, 10),
         updatedAt: DateTime.utc(2026, 9, 2, 22, 10),
         externalId: '106',
+      ),
+      BookmarkItem(
+        id: 'demo_chr_7',
+        section: BookmarkSection.chrome,
+        collectionId: 'demo_chr_other',
+        title: 'Dart Language Tour (Legacy Link)',
+        url: 'http://dart.dev/language?utm_source=newsletter&utm_medium=email',
+        subtitle: 'dart.dev',
+        tags: const <String>['dart'],
+        order: 2,
+        addedAt: DateTime.utc(2025, 11, 12, 10, 30),
+        updatedAt: DateTime.utc(2025, 11, 12, 10, 30),
+        externalId: '107',
+      ),
+    ];
+  }
+
+  List<YouTubeSubscription> buildDemoSubscriptions({DateTime? now}) {
+    final base = (now ?? DateTime.now()).toUtc();
+    DateTime ago({int months = 0, int days = 0}) => DateTime.utc(
+      base.year,
+      base.month - months,
+      base.day - days,
+      base.hour,
+    );
+
+    return <YouTubeSubscription>[
+      YouTubeSubscription(
+        subscriptionId: 'demo_sub_1',
+        channelId: 'UC_DEMO_FLUTTER',
+        channelTitle: 'Flutter Dev Weekly',
+        subscribedAt: ago(months: 24),
+        lastUploadAt: ago(days: 5),
+        lastVideoTitle: 'Material 3 Expressive in Desktop Apps',
+        videoCount: 148,
+      ),
+      YouTubeSubscription(
+        subscriptionId: 'demo_sub_2',
+        channelId: 'UC_DEMO_RUST_8M',
+        channelTitle: 'Systems Notebook',
+        subscribedAt: ago(months: 20),
+        lastUploadAt: ago(months: 8),
+        lastVideoTitle: 'Async IO Benchmarks on Linux',
+        videoCount: 42,
+      ),
+      YouTubeSubscription(
+        subscriptionId: 'demo_sub_3',
+        channelId: 'UC_DEMO_ARCHIVED_16M',
+        channelTitle: 'Retro Terminal Lab',
+        subscribedAt: ago(months: 36),
+        lastUploadAt: ago(months: 16),
+        lastVideoTitle: 'Building a TUI File Manager',
+        videoCount: 19,
+      ),
+      YouTubeSubscription(
+        subscriptionId: 'demo_sub_4',
+        channelId: 'UC_DEMO_DORMANT_30M',
+        channelTitle: 'Classic Synth Archive',
+        subscribedAt: ago(months: 48),
+        lastUploadAt: ago(months: 30),
+        lastVideoTitle: '1980s FM Patch Walkthrough',
+        videoCount: 7,
+      ),
+      YouTubeSubscription(
+        subscriptionId: 'demo_sub_5',
+        channelId: 'UC_DEMO_EMPTY_0',
+        channelTitle: 'Placeholder Channel',
+        subscribedAt: ago(months: 14),
+        lastUploadAt: null,
+        videoCount: 0,
       ),
     ];
   }

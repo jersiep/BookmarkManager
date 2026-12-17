@@ -61,4 +61,7 @@ android/key.properties
 ios/Flutter/Generated.xcconfig
 ios/Flutter/flutter_export_environment.sh
 **/ephemeral/
+android/app/google-services.json
+**/GoogleService-Info.plist
+*.bookmark_manager.bak
 

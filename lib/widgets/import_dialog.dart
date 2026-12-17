@@ -171,7 +171,7 @@ class _ImportDialogState extends State<ImportDialog> {
   Future<void> _exportNetscapeHtml() async {
     final provider = context.read<BookmarkProvider>();
     final cols = provider.collectionsFor(BookmarkSection.chrome);
-    final items = provider.visibleItems(BookmarkSection.chrome);
+    final items = provider.allItemsForSection(BookmarkSection.chrome);
     final html = _chromeParser.exportNetscapeHtml(cols, items);
     final ok = await _fileService.saveTextFile(
       fileName: 'bookmarks.html',
@@ -185,7 +185,7 @@ class _ImportDialogState extends State<ImportDialog> {
   Future<void> _exportChromeJson() async {
     final provider = context.read<BookmarkProvider>();
     final cols = provider.collectionsFor(BookmarkSection.chrome);
-    final items = provider.visibleItems(BookmarkSection.chrome);
+    final items = provider.allItemsForSection(BookmarkSection.chrome);
     final json = _chromeParser.serializeChromeJson(
       collections: cols,
       items: items,
@@ -213,20 +213,20 @@ class _ImportDialogState extends State<ImportDialog> {
         RegExp(r'\.csv$', caseSensitive: false),
         '',
       );
-      final parsed = _ytImport.parseTakeoutCsv(
+      final parsed = _ytImport.parseTakeoutCsvMulti(
         picked.content,
-        playlistTitle: title,
+        fallbackPlaylistTitle: title,
       );
       context.read<BookmarkProvider>().mergeImported(
         section: BookmarkSection.youtube,
-        collections: <dynamic>[parsed.collection].cast(),
+        collections: parsed.collections,
         items: parsed.items,
       );
       if (!mounted) return;
       setState(
         () => _statusMessage = S
             .of(context)
-            .importedSuccess(1, parsed.items.length),
+            .importedSuccess(parsed.collections.length, parsed.items.length),
       );
     } catch (e) {
       if (!mounted) return;
@@ -234,6 +234,67 @@ class _ImportDialogState extends State<ImportDialog> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<void> _importYouTubeJson() async {
+    setState(() {
+      _busy = true;
+      _statusMessage = null;
+    });
+    try {
+      final picked = await _fileService.pickTextFile(
+        allowedExtensions: const <String>['json'],
+      );
+      if (!mounted || picked == null) return;
+      final parsed = _ytImport.parseYouTubeJson(picked.content);
+      context.read<BookmarkProvider>().mergeImported(
+        section: BookmarkSection.youtube,
+        collections: parsed.collections,
+        items: parsed.items,
+      );
+      if (!mounted) return;
+      setState(
+        () => _statusMessage = S
+            .of(context)
+            .importedSuccess(parsed.collections.length, parsed.items.length),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _statusMessage = e.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _exportYouTubeJson() async {
+    final provider = context.read<BookmarkProvider>();
+    final cols = provider.collectionsFor(BookmarkSection.youtube);
+    final items = provider.allItemsForSection(BookmarkSection.youtube);
+    final content = _ytImport.exportYouTubeJson(
+      collections: cols,
+      items: items,
+    );
+    final ok = await _fileService.saveTextFile(
+      fileName: 'youtube_bookmarks.json',
+      content: content,
+      mimeType: 'application/json',
+    );
+    if (!mounted || !ok) return;
+    setState(() => _statusMessage = S.of(context).exportedSuccess);
+  }
+
+  Future<void> _exportYouTubeCsv() async {
+    final provider = context.read<BookmarkProvider>();
+    final cols = provider.collectionsFor(BookmarkSection.youtube);
+    final items = provider.allItemsForSection(BookmarkSection.youtube);
+    final content = _ytImport.exportTakeoutCsv(collections: cols, items: items);
+    final ok = await _fileService.saveTextFile(
+      fileName: 'youtube_playlists.csv',
+      content: content,
+      mimeType: 'text/csv',
+    );
+    if (!mounted || !ok) return;
+    setState(() => _statusMessage = S.of(context).exportedSuccess);
   }
 
   void _importYouTubeUrls() {
@@ -357,10 +418,31 @@ class _ImportDialogState extends State<ImportDialog> {
                   ],
                 ),
               ] else ...<Widget>[
-                FilledButton.tonalIcon(
-                  onPressed: _busy ? null : _importTakeoutCsv,
-                  icon: const Icon(Icons.table_chart_outlined),
-                  label: Text(l10n.importTakeoutCsv),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: <Widget>[
+                    FilledButton.tonalIcon(
+                      onPressed: _busy ? null : _importYouTubeJson,
+                      icon: const Icon(Icons.data_object),
+                      label: Text(l10n.importYouTubeJson),
+                    ),
+                    FilledButton.tonalIcon(
+                      onPressed: _busy ? null : _importTakeoutCsv,
+                      icon: const Icon(Icons.table_chart_outlined),
+                      label: Text(l10n.importTakeoutCsv),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: _busy ? null : _exportYouTubeJson,
+                      icon: const Icon(Icons.save_alt),
+                      label: Text(l10n.exportYouTubeJson),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: _busy ? null : _exportYouTubeCsv,
+                      icon: const Icon(Icons.upload_file),
+                      label: Text(l10n.exportYouTubeCsv),
+                    ),
+                  ],
                 ),
                 const Divider(height: 24),
                 if (ytCollections.isNotEmpty) ...<Widget>[

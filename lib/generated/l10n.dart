@@ -1239,6 +1239,746 @@ class S {
       args: [],
     );
   }
+
+  /// `Быстрые сценарии`
+  String get quickActionsTitle {
+    return Intl.message(
+      'Быстрые сценарии',
+      name: 'quickActionsTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Панель быстрых сценариев`
+  String get quickActionsToggleTooltip {
+    return Intl.message(
+      'Панель быстрых сценариев',
+      name: 'quickActionsToggleTooltip',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Область: все элементы`
+  String get quickActionsScopeAll {
+    return Intl.message(
+      'Область: все элементы',
+      name: 'quickActionsScopeAll',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Область: {name}`
+  String quickActionsScopeCollection(String name) {
+    return Intl.message(
+      'Область: $name',
+      name: 'quickActionsScopeCollection',
+      desc: '',
+      args: [name],
+    );
+  }
+
+  /// `Всё в порядке`
+  String get quickActionsAllClean {
+    return Intl.message(
+      'Всё в порядке',
+      name: 'quickActionsAllClean',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Найдено задач: {count}`
+  String quickActionsIssuesFound(int count) {
+    return Intl.message(
+      'Найдено задач: $count',
+      name: 'quickActionsIssuesFound',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `Все действия применяются к черновику — вы сможете сохранить или отменить их сверху.`
+  String get quickActionsStagedNote {
+    return Intl.message(
+      'Все действия применяются к черновику — вы сможете сохранить или отменить их сверху.',
+      name: 'quickActionsStagedNote',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Выполнить`
+  String get quickActionsRun {
+    return Intl.message(
+      'Выполнить',
+      name: 'quickActionsRun',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Выделить`
+  String get quickActionsSelect {
+    return Intl.message(
+      'Выделить',
+      name: 'quickActionsSelect',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Применено к черновику ({count}). Нажмите «Сохранить и синхронизировать» или «Отменить».`
+  String quickActionsDoneSnack(int count) {
+    return Intl.message(
+      'Применено к черновику ($count). Нажмите «Сохранить и синхронизировать» или «Отменить».',
+      name: 'quickActionsDoneSnack',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `Удалить недоступные видео`
+  String get actionUnavailableVideosTitle {
+    return Intl.message(
+      'Удалить недоступные видео',
+      name: 'actionUnavailableVideosTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Находит Deleted video, Private video и недоступные ролики в выбранной области.`
+  String get actionUnavailableVideosDesc {
+    return Intl.message(
+      'Находит Deleted video, Private video и недоступные ролики в выбранной области.',
+      name: 'actionUnavailableVideosDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Удалить дубликаты в плейлистах`
+  String get actionDuplicateVideosTitle {
+    return Intl.message(
+      'Удалить дубликаты в плейлистах',
+      name: 'actionDuplicateVideosTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Удаляет повторные добавления одного и того же видео внутри каждого плейлиста.`
+  String get actionDuplicateVideosDesc {
+    return Intl.message(
+      'Удаляет повторные добавления одного и того же видео внутри каждого плейлиста.',
+      name: 'actionDuplicateVideosDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Удалить дубликаты закладок`
+  String get actionDuplicateBookmarksTitle {
+    return Intl.message(
+      'Удалить дубликаты закладок',
+      name: 'actionDuplicateBookmarksTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Находит одинаковые ссылки (без учёта UTM-меток и завершающего слэша) и удаляет копии.`
+  String get actionDuplicateBookmarksDesc {
+    return Intl.message(
+      'Находит одинаковые ссылки (без учёта UTM-меток и завершающего слэша) и удаляет копии.',
+      name: 'actionDuplicateBookmarksDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Удалить пустые плейлисты`
+  String get actionEmptyPlaylistsTitle {
+    return Intl.message(
+      'Удалить пустые плейлисты',
+      name: 'actionEmptyPlaylistsTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Убирает обычные плейлисты без видео (не трогая системные).`
+  String get actionEmptyPlaylistsDesc {
+    return Intl.message(
+      'Убирает обычные плейлисты без видео (не трогая системные).',
+      name: 'actionEmptyPlaylistsDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Удалить пустые папки`
+  String get actionEmptyFoldersTitle {
+    return Intl.message(
+      'Удалить пустые папки',
+      name: 'actionEmptyFoldersTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Рекурсивно очищает пустые пользовательские папки, сохраняя корневые разделы Chrome.`
+  String get actionEmptyFoldersDesc {
+    return Intl.message(
+      'Рекурсивно очищает пустые пользовательские папки, сохраняя корневые разделы Chrome.',
+      name: 'actionEmptyFoldersDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Объединить дубликаты плейлистов`
+  String get actionMergePlaylistsTitle {
+    return Intl.message(
+      'Объединить дубликаты плейлистов',
+      name: 'actionMergePlaylistsTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Сливает плейлисты с одинаковым названием и убирает повторяющиеся видео.`
+  String get actionMergePlaylistsDesc {
+    return Intl.message(
+      'Сливает плейлисты с одинаковым названием и убирает повторяющиеся видео.',
+      name: 'actionMergePlaylistsDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Объединить дубликаты папок`
+  String get actionMergeFoldersTitle {
+    return Intl.message(
+      'Объединить дубликаты папок',
+      name: 'actionMergeFoldersTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Сливает соседние папки с одинаковым именем на одном уровне дерева.`
+  String get actionMergeFoldersDesc {
+    return Intl.message(
+      'Сливает соседние папки с одинаковым именем на одном уровне дерева.',
+      name: 'actionMergeFoldersDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Очистить ссылки от трекинг-меток`
+  String get actionCleanUrlsTitle {
+    return Intl.message(
+      'Очистить ссылки от трекинг-меток',
+      name: 'actionCleanUrlsTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Удаляет utm_*, fbclid, gclid, si и служебные параметры плейлистов в URL.`
+  String get actionCleanUrlsDesc {
+    return Intl.message(
+      'Удаляет utm_*, fbclid, gclid, si и служебные параметры плейлистов в URL.',
+      name: 'actionCleanUrlsDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Перевести HTTP на HTTPS`
+  String get actionUpgradeHttpsTitle {
+    return Intl.message(
+      'Перевести HTTP на HTTPS',
+      name: 'actionUpgradeHttpsTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Обновляет устаревшие http:// ссылки на https://, не трогая localhost и локальные адреса.`
+  String get actionUpgradeHttpsDesc {
+    return Intl.message(
+      'Обновляет устаревшие http:// ссылки на https://, не трогая localhost и локальные адреса.',
+      name: 'actionUpgradeHttpsDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Разложить по каналам`
+  String get actionSortByChannelTitle {
+    return Intl.message(
+      'Разложить по каналам',
+      name: 'actionSortByChannelTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Сортирует видео внутри плейлистов по каналу (А–Я) и дате и закрепляет ручной порядок.`
+  String get actionSortByChannelDesc {
+    return Intl.message(
+      'Сортирует видео внутри плейлистов по каналу (А–Я) и дате и закрепляет ручной порядок.',
+      name: 'actionSortByChannelDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Разложить по доменам`
+  String get actionSortByDomainTitle {
+    return Intl.message(
+      'Разложить по доменам',
+      name: 'actionSortByDomainTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Группирует закладки в папках по сайту и названию и закрепляет ручной порядок.`
+  String get actionSortByDomainDesc {
+    return Intl.message(
+      'Группирует закладки в папках по сайту и названию и закрепляет ручной порядок.',
+      name: 'actionSortByDomainDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Смотреть позже`
+  String get watchLaterTitle {
+    return Intl.message(
+      'Смотреть позже',
+      name: 'watchLaterTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `API`
+  String get watchLaterApiLimitedBadge {
+    return Intl.message(
+      'API',
+      name: 'watchLaterApiLimitedBadge',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `«Смотреть позже» ограничено политикой Google`
+  String get watchLaterUnavailableTitle {
+    return Intl.message(
+      '«Смотреть позже» ограничено политикой Google',
+      name: 'watchLaterUnavailableTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `По политике Google с 2016 года официальный YouTube Data API v3 закрыл сторонним приложениям доступ к системному плейлисту Watch Later (WL). Вы можете открыть его напрямую на YouTube или загрузить копию через Google Takeout CSV.`
+  String get watchLaterUnavailableBody {
+    return Intl.message(
+      'По политике Google с 2016 года официальный YouTube Data API v3 закрыл сторонним приложениям доступ к системному плейлисту Watch Later (WL). Вы можете открыть его напрямую на YouTube или загрузить копию через Google Takeout CSV.',
+      name: 'watchLaterUnavailableBody',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Открыть Watch Later в YouTube`
+  String get watchLaterOpenYouTube {
+    return Intl.message(
+      'Открыть Watch Later в YouTube',
+      name: 'watchLaterOpenYouTube',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Подробнее в документации Google API`
+  String get watchLaterReadPolicy {
+    return Intl.message(
+      'Подробнее в документации Google API',
+      name: 'watchLaterReadPolicy',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Импорт из Google Takeout (CSV)`
+  String get watchLaterImportTakeout {
+    return Intl.message(
+      'Импорт из Google Takeout (CSV)',
+      name: 'watchLaterImportTakeout',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Объединить выбранные плейлисты`
+  String get actionManualMergePlaylistsTitle {
+    return Intl.message(
+      'Объединить выбранные плейлисты',
+      name: 'actionManualMergePlaylistsTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Выберите 2 и более плейлиста и слейте их видео в один без дубликатов.`
+  String get actionManualMergePlaylistsDesc {
+    return Intl.message(
+      'Выберите 2 и более плейлиста и слейте их видео в один без дубликатов.',
+      name: 'actionManualMergePlaylistsDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Объединить выбранные папки`
+  String get actionManualMergeFoldersTitle {
+    return Intl.message(
+      'Объединить выбранные папки',
+      name: 'actionManualMergeFoldersTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Выберите 2 и более папки и слейте их закладки в одну без дубликатов.`
+  String get actionManualMergeFoldersDesc {
+    return Intl.message(
+      'Выберите 2 и более папки и слейте их закладки в одну без дубликатов.',
+      name: 'actionManualMergeFoldersDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Выбрать…`
+  String get quickActionsChoose {
+    return Intl.message(
+      'Выбрать…',
+      name: 'quickActionsChoose',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Целевой плейлист (куда объединить)`
+  String get mergeDialogTargetPlaylistLabel {
+    return Intl.message(
+      'Целевой плейлист (куда объединить)',
+      name: 'mergeDialogTargetPlaylistLabel',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Целевая папка (куда объединить)`
+  String get mergeDialogTargetFolderLabel {
+    return Intl.message(
+      'Целевая папка (куда объединить)',
+      name: 'mergeDialogTargetFolderLabel',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Плейлисты-источники (выберите 1 или более)`
+  String get mergeDialogSourcesPlaylistLabel {
+    return Intl.message(
+      'Плейлисты-источники (выберите 1 или более)',
+      name: 'mergeDialogSourcesPlaylistLabel',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Папки-источники (выберите 1 или более)`
+  String get mergeDialogSourcesFolderLabel {
+    return Intl.message(
+      'Папки-источники (выберите 1 или более)',
+      name: 'mergeDialogSourcesFolderLabel',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Удалить исходные после объединения`
+  String get mergeDialogDeleteSources {
+    return Intl.message(
+      'Удалить исходные после объединения',
+      name: 'mergeDialogDeleteSources',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Будет объединено источников: {count} → «{target}» (дубликаты будут пропущены)`
+  String mergeDialogSummary(int count, String target) {
+    return Intl.message(
+      'Будет объединено источников: $count → «$target» (дубликаты будут пропущены)',
+      name: 'mergeDialogSummary',
+      desc: '',
+      args: [count, target],
+    );
+  }
+
+  /// `Объединить`
+  String get mergeDialogSubmit {
+    return Intl.message(
+      'Объединить',
+      name: 'mergeDialogSubmit',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Удалить неактивные подписки`
+  String get actionInactiveSubsTitle {
+    return Intl.message(
+      'Удалить неактивные подписки',
+      name: 'actionInactiveSubsTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Находит каналы, на которых не выходили видео год и дольше (срок настраивается), и позволяет отписаться.`
+  String get actionInactiveSubsDesc {
+    return Intl.message(
+      'Находит каналы, на которых не выходили видео год и дольше (срок настраивается), и позволяет отписаться.',
+      name: 'actionInactiveSubsDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Проверить…`
+  String get quickActionsScan {
+    return Intl.message(
+      'Проверить…',
+      name: 'quickActionsScan',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `1 г.+`
+  String get inactiveSubsBadgeDefault {
+    return Intl.message(
+      '1 г.+',
+      name: 'inactiveSubsBadgeDefault',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Неактивные подписки YouTube`
+  String get inactiveSubsDialogTitle {
+    return Intl.message(
+      'Неактивные подписки YouTube',
+      name: 'inactiveSubsDialogTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Нет новых видео минимум:`
+  String get inactiveSubsMinPeriodLabel {
+    return Intl.message(
+      'Нет новых видео минимум:',
+      name: 'inactiveSubsMinPeriodLabel',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `мес.`
+  String get inactiveSubsMonthsUnit {
+    return Intl.message(
+      'мес.',
+      name: 'inactiveSubsMonthsUnit',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Срок (мес.)`
+  String get inactiveSubsCustomMonthsLabel {
+    return Intl.message(
+      'Срок (мес.)',
+      name: 'inactiveSubsCustomMonthsLabel',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `{months} мес.`
+  String inactiveSubsPresetMonths(int months) {
+    return Intl.message(
+      '$months мес.',
+      name: 'inactiveSubsPresetMonths',
+      desc: '',
+      args: [months],
+    );
+  }
+
+  /// `{years} г.`
+  String inactiveSubsPresetYears(int years) {
+    return Intl.message(
+      '$years г.',
+      name: 'inactiveSubsPresetYears',
+      desc: '',
+      args: [years],
+    );
+  }
+
+  /// `Проверка каналов: {checked} из {total}…`
+  String inactiveSubsScanning(int checked, int total) {
+    return Intl.message(
+      'Проверка каналов: $checked из $total…',
+      name: 'inactiveSubsScanning',
+      desc: '',
+      args: [checked, total],
+    );
+  }
+
+  /// `Загрузка списка подписок…`
+  String get inactiveSubsLoading {
+    return Intl.message(
+      'Загрузка списка подписок…',
+      name: 'inactiveSubsLoading',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Неактивных: {inactive} из {total}`
+  String inactiveSubsSummary(int inactive, int total) {
+    return Intl.message(
+      'Неактивных: $inactive из $total',
+      name: 'inactiveSubsSummary',
+      desc: '',
+      args: [inactive, total],
+    );
+  }
+
+  /// `Все каналы выкладывали видео в выбранный период.`
+  String get inactiveSubsNoneFound {
+    return Intl.message(
+      'Все каналы выкладывали видео в выбранный период.',
+      name: 'inactiveSubsNoneFound',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Нет опубликованных видео`
+  String get inactiveSubsNoUploads {
+    return Intl.message(
+      'Нет опубликованных видео',
+      name: 'inactiveSubsNoUploads',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Последнее видео: {date}`
+  String inactiveSubsLastUpload(String date) {
+    return Intl.message(
+      'Последнее видео: $date',
+      name: 'inactiveSubsLastUpload',
+      desc: '',
+      args: [date],
+    );
+  }
+
+  /// `Отписаться ({count})`
+  String inactiveSubsUnsubscribeButton(int count) {
+    return Intl.message(
+      'Отписаться ($count)',
+      name: 'inactiveSubsUnsubscribeButton',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `Отписка: {done} из {total}…`
+  String inactiveSubsUnsubscribing(int done, int total) {
+    return Intl.message(
+      'Отписка: $done из $total…',
+      name: 'inactiveSubsUnsubscribing',
+      desc: '',
+      args: [done, total],
+    );
+  }
+
+  /// `Отписка выполнена для каналов: {count}`
+  String inactiveSubsDoneSnack(int count) {
+    return Intl.message(
+      'Отписка выполнена для каналов: $count',
+      name: 'inactiveSubsDoneSnack',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `Открыть канал в YouTube`
+  String get inactiveSubsOpenChannelTooltip {
+    return Intl.message(
+      'Открыть канал в YouTube',
+      name: 'inactiveSubsOpenChannelTooltip',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Импорт JSON (бэкап)`
+  String get importYouTubeJson {
+    return Intl.message(
+      'Импорт JSON (бэкап)',
+      name: 'importYouTubeJson',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Экспорт JSON (бэкап)`
+  String get exportYouTubeJson {
+    return Intl.message(
+      'Экспорт JSON (бэкап)',
+      name: 'exportYouTubeJson',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Экспорт CSV`
+  String get exportYouTubeCsv {
+    return Intl.message(
+      'Экспорт CSV',
+      name: 'exportYouTubeCsv',
+      desc: '',
+      args: [],
+    );
+  }
 }
 
 class AppLocalizationDelegate extends LocalizationsDelegate<S> {

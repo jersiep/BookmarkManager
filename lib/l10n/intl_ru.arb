@@ -225,5 +225,143 @@
   "collapseFolder": "Свернуть папку",
   "expandFolder": "Развернуть папку",
   "collapseAllFolders": "Свернуть все папки",
-  "expandAllFolders": "Развернуть все папки"
+  "expandAllFolders": "Развернуть все папки",
+  "quickActionsTitle": "Быстрые сценарии",
+  "quickActionsToggleTooltip": "Панель быстрых сценариев",
+  "quickActionsScopeAll": "Область: все элементы",
+  "quickActionsScopeCollection": "Область: {name}",
+  "@quickActionsScopeCollection": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "quickActionsAllClean": "Всё в порядке",
+  "quickActionsIssuesFound": "Найдено задач: {count}",
+  "@quickActionsIssuesFound": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "quickActionsStagedNote": "Все действия применяются к черновику — вы сможете сохранить или отменить их сверху.",
+  "quickActionsRun": "Выполнить",
+  "quickActionsSelect": "Выделить",
+  "quickActionsDoneSnack": "Применено к черновику ({count}). Нажмите «Сохранить и синхронизировать» или «Отменить».",
+  "@quickActionsDoneSnack": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "actionUnavailableVideosTitle": "Удалить недоступные видео",
+  "actionUnavailableVideosDesc": "Находит Deleted video, Private video и недоступные ролики в выбранной области.",
+  "actionDuplicateVideosTitle": "Удалить дубликаты в плейлистах",
+  "actionDuplicateVideosDesc": "Удаляет повторные добавления одного и того же видео внутри каждого плейлиста.",
+  "actionDuplicateBookmarksTitle": "Удалить дубликаты закладок",
+  "actionDuplicateBookmarksDesc": "Находит одинаковые ссылки (без учёта UTM-меток и завершающего слэша) и удаляет копии.",
+  "actionEmptyPlaylistsTitle": "Удалить пустые плейлисты",
+  "actionEmptyPlaylistsDesc": "Убирает обычные плейлисты без видео (не трогая системные).",
+  "actionEmptyFoldersTitle": "Удалить пустые папки",
+  "actionEmptyFoldersDesc": "Рекурсивно очищает пустые пользовательские папки, сохраняя корневые разделы Chrome.",
+  "actionMergePlaylistsTitle": "Объединить дубликаты плейлистов",
+  "actionMergePlaylistsDesc": "Сливает плейлисты с одинаковым названием и убирает повторяющиеся видео.",
+  "actionMergeFoldersTitle": "Объединить дубликаты папок",
+  "actionMergeFoldersDesc": "Сливает соседние папки с одинаковым именем на одном уровне дерева.",
+  "actionCleanUrlsTitle": "Очистить ссылки от трекинг-меток",
+  "actionCleanUrlsDesc": "Удаляет utm_*, fbclid, gclid, si и служебные параметры плейлистов в URL.",
+  "actionUpgradeHttpsTitle": "Перевести HTTP на HTTPS",
+  "actionUpgradeHttpsDesc": "Обновляет устаревшие http:// ссылки на https://, не трогая localhost и локальные адреса.",
+  "actionSortByChannelTitle": "Разложить по каналам",
+  "actionSortByChannelDesc": "Сортирует видео внутри плейлистов по каналу (А–Я) и дате и закрепляет ручной порядок.",
+  "actionSortByDomainTitle": "Разложить по доменам",
+  "actionSortByDomainDesc": "Группирует закладки в папках по сайту и названию и закрепляет ручной порядок.",
+  "watchLaterTitle": "Смотреть позже",
+  "watchLaterApiLimitedBadge": "API",
+  "watchLaterUnavailableTitle": "«Смотреть позже» ограничено политикой Google",
+  "watchLaterUnavailableBody": "По политике Google с 2016 года официальный YouTube Data API v3 закрыл сторонним приложениям доступ к системному плейлисту Watch Later (WL). Вы можете открыть его напрямую на YouTube или загрузить копию через Google Takeout CSV.",
+  "watchLaterOpenYouTube": "Открыть Watch Later в YouTube",
+  "watchLaterReadPolicy": "Подробнее в документации Google API",
+  "watchLaterImportTakeout": "Импорт из Google Takeout (CSV)",
+  "actionManualMergePlaylistsTitle": "Объединить выбранные плейлисты",
+  "actionManualMergePlaylistsDesc": "Выберите 2 и более плейлиста и слейте их видео в один без дубликатов.",
+  "actionManualMergeFoldersTitle": "Объединить выбранные папки",
+  "actionManualMergeFoldersDesc": "Выберите 2 и более папки и слейте их закладки в одну без дубликатов.",
+  "quickActionsChoose": "Выбрать…",
+  "mergeDialogTargetPlaylistLabel": "Целевой плейлист (куда объединить)",
+  "mergeDialogTargetFolderLabel": "Целевая папка (куда объединить)",
+  "mergeDialogSourcesPlaylistLabel": "Плейлисты-источники (выберите 1 или более)",
+  "mergeDialogSourcesFolderLabel": "Папки-источники (выберите 1 или более)",
+  "mergeDialogDeleteSources": "Удалить исходные после объединения",
+  "mergeDialogSummary": "Будет объединено источников: {count} → «{target}» (дубликаты будут пропущены)",
+  "@mergeDialogSummary": {
+    "placeholders": {
+      "count": { "type": "int" },
+      "target": { "type": "String" }
+    }
+  },
+  "mergeDialogSubmit": "Объединить",
+  "actionInactiveSubsTitle": "Удалить неактивные подписки",
+  "actionInactiveSubsDesc": "Находит каналы, на которых не выходили видео год и дольше (срок настраивается), и позволяет отписаться.",
+  "quickActionsScan": "Проверить…",
+  "inactiveSubsBadgeDefault": "1 г.+",
+  "inactiveSubsDialogTitle": "Неактивные подписки YouTube",
+  "inactiveSubsMinPeriodLabel": "Нет новых видео минимум:",
+  "inactiveSubsMonthsUnit": "мес.",
+  "inactiveSubsCustomMonthsLabel": "Срок (мес.)",
+  "inactiveSubsPresetMonths": "{months} мес.",
+  "@inactiveSubsPresetMonths": {
+    "placeholders": {
+      "months": { "type": "int" }
+    }
+  },
+  "inactiveSubsPresetYears": "{years} г.",
+  "@inactiveSubsPresetYears": {
+    "placeholders": {
+      "years": { "type": "int" }
+    }
+  },
+  "inactiveSubsScanning": "Проверка каналов: {checked} из {total}…",
+  "@inactiveSubsScanning": {
+    "placeholders": {
+      "checked": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "inactiveSubsLoading": "Загрузка списка подписок…",
+  "inactiveSubsSummary": "Неактивных: {inactive} из {total}",
+  "@inactiveSubsSummary": {
+    "placeholders": {
+      "inactive": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "inactiveSubsNoneFound": "Все каналы выкладывали видео в выбранный период.",
+  "inactiveSubsNoUploads": "Нет опубликованных видео",
+  "inactiveSubsLastUpload": "Последнее видео: {date}",
+  "@inactiveSubsLastUpload": {
+    "placeholders": {
+      "date": { "type": "String" }
+    }
+  },
+  "inactiveSubsUnsubscribeButton": "Отписаться ({count})",
+  "@inactiveSubsUnsubscribeButton": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "inactiveSubsUnsubscribing": "Отписка: {done} из {total}…",
+  "@inactiveSubsUnsubscribing": {
+    "placeholders": {
+      "done": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "inactiveSubsDoneSnack": "Отписка выполнена для каналов: {count}",
+  "@inactiveSubsDoneSnack": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "inactiveSubsOpenChannelTooltip": "Открыть канал в YouTube",
+  "importYouTubeJson": "Импорт JSON (бэкап)",
+  "exportYouTubeJson": "Экспорт JSON (бэкап)",
+  "exportYouTubeCsv": "Экспорт CSV"
 }

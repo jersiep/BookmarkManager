@@ -108,6 +108,15 @@ class _CollectionPaneState extends State<CollectionPane> {
     final hasExpandable = provider.hasAnyExpandableCollections(widget.section);
     final allCollapsed =
         hasExpandable && provider.areAllCollapsibleCollapsed(widget.section);
+    final showVirtualWatchLater =
+        widget.section == BookmarkSection.youtube &&
+        !provider.hasRealWatchLaterCollection() &&
+        (!isFiltering ||
+            l10n.watchLaterTitle.toLowerCase().contains(query) ||
+            'watch later'.contains(query));
+    final likedPinned = pinned.where((c) => c.isLikedVideos).toList();
+    final watchLaterPinned = pinned.where((c) => c.isWatchLater).toList();
+
     final showAllItems =
         !isFiltering || l10n.allCollections.toLowerCase().contains(query);
 
@@ -142,6 +151,32 @@ class _CollectionPaneState extends State<CollectionPane> {
         onDelete: () => widget.onDeleteCollection(collection),
         onDropItems: (payload) =>
             provider.moveItems(payload.itemIds, collection.id),
+      );
+    }
+
+    Widget buildPinnedTile(BookmarkCollection col) {
+      return DragTarget<BookmarkDragPayload>(
+        onWillAcceptWithDetails: (details) =>
+            details.data.section == widget.section,
+        onAcceptWithDetails: (details) =>
+            provider.moveItems(details.data.itemIds, col.id),
+        builder: (context, candidates, _) => _TopLevelCollectionTile(
+          icon: col.isLikedVideos
+              ? (selectedId == col.id
+                    ? Icons.thumb_up_rounded
+                    : Icons.thumb_up_outlined)
+              : (selectedId == col.id
+                    ? Icons.watch_later
+                    : Icons.watch_later_outlined),
+          title: col.title,
+          count: provider.itemCountForCollection(col.id),
+          isSelected: selectedId == col.id,
+          isDropHover: candidates.isNotEmpty,
+          onTap: () {
+            provider.selectCollection(widget.section, col.id);
+            widget.onCollectionSelected?.call();
+          },
+        ),
       );
     }
 
@@ -226,29 +261,24 @@ class _CollectionPaneState extends State<CollectionPane> {
             ),
           ),
         ),
-        for (final col in pinned)
-          DragTarget<BookmarkDragPayload>(
-            onWillAcceptWithDetails: (details) =>
-                details.data.section == widget.section,
-            onAcceptWithDetails: (details) =>
-                provider.moveItems(details.data.itemIds, col.id),
-            builder: (context, candidates, _) => _TopLevelCollectionTile(
-              icon: col.isLikedVideos
-                  ? (selectedId == col.id
-                        ? Icons.thumb_up_rounded
-                        : Icons.thumb_up_outlined)
-                  : (selectedId == col.id
-                        ? Icons.watch_later
-                        : Icons.watch_later_outlined),
-              title: col.title,
-              count: provider.itemCountForCollection(col.id),
-              isSelected: selectedId == col.id,
-              isDropHover: candidates.isNotEmpty,
-              onTap: () {
-                provider.selectCollection(widget.section, col.id);
-                widget.onCollectionSelected?.call();
-              },
-            ),
+        for (final col in likedPinned) buildPinnedTile(col),
+        for (final col in watchLaterPinned) buildPinnedTile(col),
+        if (showVirtualWatchLater)
+          _TopLevelCollectionTile(
+            icon: provider.isVirtualWatchLaterSelected
+                ? Icons.watch_later
+                : Icons.watch_later_outlined,
+            title: l10n.watchLaterTitle,
+            count: 0,
+            badgeText: l10n.watchLaterApiLimitedBadge,
+            isSelected: provider.isVirtualWatchLaterSelected,
+            onTap: () {
+              provider.selectCollection(
+                BookmarkSection.youtube,
+                BookmarkProvider.virtualWatchLaterId,
+              );
+              widget.onCollectionSelected?.call();
+            },
           ),
         if (showAllItems)
           _TopLevelCollectionTile(
@@ -263,7 +293,7 @@ class _CollectionPaneState extends State<CollectionPane> {
               widget.onCollectionSelected?.call();
             },
           ),
-        if (pinned.isNotEmpty || showAllItems)
+        if (pinned.isNotEmpty || showVirtualWatchLater || showAllItems)
           const Divider(height: 16, indent: 12, endIndent: 12),
       ],
     );
@@ -336,6 +366,7 @@ class _TopLevelCollectionTile extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.count,
+    this.badgeText,
     required this.isSelected,
     required this.onTap,
     this.isDropHover = false,
@@ -344,6 +375,7 @@ class _TopLevelCollectionTile extends StatelessWidget {
   final IconData icon;
   final String title;
   final int count;
+  final String? badgeText;
   final bool isSelected;
   final bool isDropHover;
   final VoidCallback onTap;
@@ -396,7 +428,10 @@ class _TopLevelCollectionTile extends StatelessWidget {
             ),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-              child: Text('$count', style: theme.textTheme.labelSmall),
+              child: Text(
+                badgeText ?? '$count',
+                style: theme.textTheme.labelSmall,
+              ),
             ),
           ),
           onTap: onTap,

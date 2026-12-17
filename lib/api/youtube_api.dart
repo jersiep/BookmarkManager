@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import '../models/bookmark_collection.dart';
 import '../models/bookmark_item.dart';
 import '../models/bookmark_section.dart';
+import '../models/youtube_subscription.dart';
 import '../utils/app_logger.dart';
 import '../utils/url_utils.dart';
 
@@ -412,6 +413,184 @@ class YouTubeApi {
     await _dio.delete<void>(
       '$_baseUrl/playlistItems',
       queryParameters: <String, dynamic>{'id': playlistItemId},
+    );
+  }
+
+  Future<List<YouTubeSubscription>> fetchSubscriptionsWithLastUpload({
+    void Function(int checked, int total)? onProgress,
+  }) async {
+    final rawSubs = <YouTubeSubscription>[];
+    String? pageToken;
+
+    do {
+      final response = await _dio.get<Map<String, dynamic>>(
+        '$_baseUrl/subscriptions',
+        queryParameters: <String, dynamic>{
+          'part': 'id,snippet',
+          'mine': 'true',
+          'maxResults': 50,
+          'pageToken': ?pageToken,
+        },
+      );
+      final data = response.data ?? const <String, dynamic>{};
+      final items = data['items'];
+      if (items is List) {
+        for (final entry in items) {
+          if (entry is! Map<String, dynamic>) continue;
+          final subId = entry['id'] as String?;
+          final snippet =
+              (entry['snippet'] as Map<String, dynamic>?) ??
+              const <String, dynamic>{};
+          final resourceId =
+              (snippet['resourceId'] as Map<String, dynamic>?) ??
+              const <String, dynamic>{};
+          final channelId = resourceId['channelId'] as String?;
+          if (subId == null ||
+              subId.isEmpty ||
+              channelId == null ||
+              channelId.isEmpty) {
+            continue;
+          }
+          final thumbs = snippet['thumbnails'] as Map<String, dynamic>?;
+          final thumbUrl =
+              (thumbs?['default'] as Map<String, dynamic>?)?['url']
+                  as String? ??
+              (thumbs?['medium'] as Map<String, dynamic>?)?['url'] as String?;
+          final publishedAt = DateTime.tryParse(
+            (snippet['publishedAt'] as String?) ?? '',
+          );
+
+          rawSubs.add(
+            YouTubeSubscription(
+              subscriptionId: subId,
+              channelId: channelId,
+              channelTitle: (snippet['title'] as String?) ?? channelId,
+              thumbnailUrl: thumbUrl,
+              subscribedAt: publishedAt?.toUtc(),
+            ),
+          );
+        }
+      }
+      pageToken = data['nextPageToken'] as String?;
+    } while (pageToken != null && pageToken.isNotEmpty);
+
+    if (rawSubs.isEmpty) {
+      onProgress?.call(0, 0);
+      return rawSubs;
+    }
+
+    // Batch channels.list (50 IDs per request) to get uploads playlist IDs + video counts.
+    final uploadsPlaylistByChannel = <String, String>{};
+    final videoCountByChannel = <String, int>{};
+    final uniqueChannelIds = rawSubs.map((s) => s.channelId).toSet().toList();
+    for (var i = 0; i < uniqueChannelIds.length; i += 50) {
+      final batch = uniqueChannelIds.sublist(
+        i,
+        i + 50 > uniqueChannelIds.length ? uniqueChannelIds.length : i + 50,
+      );
+      final channelsRes = await _dio.get<Map<String, dynamic>>(
+        '$_baseUrl/channels',
+        queryParameters: <String, dynamic>{
+          'part': 'contentDetails,statistics',
+          'id': batch.join(','),
+          'maxResults': 50,
+        },
+      );
+      final channelItems = channelsRes.data?['items'];
+      if (channelItems is List) {
+        for (final entry in channelItems) {
+          if (entry is! Map<String, dynamic>) continue;
+          final cid = entry['id'] as String?;
+          if (cid == null || cid.isEmpty) continue;
+          final contentDetails =
+              entry['contentDetails'] as Map<String, dynamic>?;
+          final related =
+              contentDetails?['relatedPlaylists'] as Map<String, dynamic>?;
+          final uploadsId = related?['uploads'] as String?;
+          if (uploadsId != null && uploadsId.isNotEmpty) {
+            uploadsPlaylistByChannel[cid] = uploadsId;
+          }
+          final stats = entry['statistics'] as Map<String, dynamic>?;
+          final countStr = stats?['videoCount']?.toString();
+          final count = countStr != null ? int.tryParse(countStr) : null;
+          if (count != null) {
+            videoCountByChannel[cid] = count;
+          }
+        }
+      }
+    }
+
+    final total = rawSubs.length;
+    var checked = 0;
+    onProgress?.call(0, total);
+
+    final results = List<YouTubeSubscription>.from(rawSubs);
+    const batchSize = 6;
+    for (var start = 0; start < rawSubs.length; start += batchSize) {
+      final end = start + batchSize > rawSubs.length
+          ? rawSubs.length
+          : start + batchSize;
+      await Future.wait(<Future<void>>[
+        for (var idx = start; idx < end; idx++)
+          () async {
+            final sub = rawSubs[idx];
+            final videoCount = videoCountByChannel[sub.channelId];
+            final uploadsId = uploadsPlaylistByChannel[sub.channelId];
+            DateTime? lastUploadAt;
+            String? lastVideoTitle;
+
+            if (uploadsId != null && (videoCount == null || videoCount > 0)) {
+              try {
+                final plRes = await _dio.get<Map<String, dynamic>>(
+                  '$_baseUrl/playlistItems',
+                  queryParameters: <String, dynamic>{
+                    'part': 'snippet,contentDetails',
+                    'playlistId': uploadsId,
+                    'maxResults': 1,
+                  },
+                );
+                final plItems = plRes.data?['items'];
+                if (plItems is List && plItems.isNotEmpty) {
+                  final first = plItems.first;
+                  if (first is Map<String, dynamic>) {
+                    final snippet = first['snippet'] as Map<String, dynamic>?;
+                    final contentDetails =
+                        first['contentDetails'] as Map<String, dynamic>?;
+                    lastVideoTitle = snippet?['title'] as String?;
+                    final dateStr =
+                        (contentDetails?['videoPublishedAt'] as String?) ??
+                        (snippet?['publishedAt'] as String?);
+                    if (dateStr != null) {
+                      lastUploadAt = DateTime.tryParse(dateStr)?.toUtc();
+                    }
+                  }
+                }
+              } catch (e) {
+                // Empty / private / deleted uploads playlist returns 404; treat as no uploads.
+                appLogger.w(
+                  'Uploads check skipped for ${sub.channelTitle}: $e',
+                );
+              }
+            }
+
+            results[idx] = sub.copyWith(
+              lastUploadAt: lastUploadAt,
+              lastVideoTitle: lastVideoTitle,
+              videoCount: videoCount,
+            );
+            checked++;
+            onProgress?.call(checked, total);
+          }(),
+      ]);
+    }
+
+    return results;
+  }
+
+  Future<void> deleteSubscription(String subscriptionId) async {
+    await _dio.delete<void>(
+      '$_baseUrl/subscriptions',
+      queryParameters: <String, dynamic>{'id': subscriptionId},
     );
   }
 

@@ -28,33 +28,144 @@ class MessageLookup extends MessageLookupByLibrary {
   static String m2(collections, items) =>
       "Staged into working copy: ${collections} collections, ${items} items";
 
-  static String m3(profile) => "Chrome profile: ${profile}";
+  static String m3(count) => "Unsubscribed from ${count} channel(s)";
 
-  static String m4(count) => "Move (${count})";
+  static String m4(date) => "Last upload: ${date}";
 
-  static String m5(added, updated, moved, reordered, deleted) =>
+  static String m5(months) => "${months} mo";
+
+  static String m6(years) => "${years} yr";
+
+  static String m7(checked, total) =>
+      "Checking channels: ${checked} of ${total}…";
+
+  static String m8(inactive, total) => "Inactive: ${inactive} of ${total}";
+
+  static String m9(count) => "Unsubscribe (${count})";
+
+  static String m10(done, total) => "Unsubscribing: ${done} of ${total}…";
+
+  static String m11(profile) => "Chrome profile: ${profile}";
+
+  static String m12(count, target) =>
+      "Merge ${count} source(s) into \"${target}\" (duplicates will be skipped)";
+
+  static String m13(count) => "Move (${count})";
+
+  static String m14(added, updated, moved, reordered, deleted) =>
       "+${added} add, ~${updated} edit, ⇄${moved} move, ↕${reordered} order, −${deleted} del";
 
-  static String m6(count) => "Unsaved changes: ${count}";
+  static String m15(count) => "Unsaved changes: ${count}";
 
-  static String m7(count) => "Selected: ${count}";
+  static String m16(count) =>
+      "Staged ${count} change(s). Click Save & Sync or Cancel to revert.";
 
-  static String m8(count) => "Collections: ${count}";
+  static String m17(count) => "${count} items to clean";
 
-  static String m9(from, to) => "Dates: ${from} — ${to}";
+  static String m18(name) => "Scope: ${name}";
 
-  static String m10(visible, total) => "Showing: ${visible} of ${total}";
+  static String m19(count) => "Selected: ${count}";
 
-  static String m11(count) => "Items: ${count}";
+  static String m20(count) => "Collections: ${count}";
 
-  static String m12(error) => "Sync failed: ${error}";
+  static String m21(from, to) => "Dates: ${from} — ${to}";
 
-  static String m13(channel) => "YouTube channel: ${channel}";
+  static String m22(visible, total) => "Showing: ${visible} of ${total}";
+
+  static String m23(count) => "Items: ${count}";
+
+  static String m24(error) => "Sync failed: ${error}";
+
+  static String m25(channel) => "YouTube channel: ${channel}";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
     "accountSectionTitle": MessageLookupByLibrary.simpleMessage(
       "Google Account",
+    ),
+    "actionCleanUrlsDesc": MessageLookupByLibrary.simpleMessage(
+      "Strips utm_*, fbclid, gclid, si, and extra playlist query params from URLs.",
+    ),
+    "actionCleanUrlsTitle": MessageLookupByLibrary.simpleMessage(
+      "Strip URL tracking params",
+    ),
+    "actionDuplicateBookmarksDesc": MessageLookupByLibrary.simpleMessage(
+      "Finds matching URLs (ignoring UTM params and trailing slashes) and drops copies.",
+    ),
+    "actionDuplicateBookmarksTitle": MessageLookupByLibrary.simpleMessage(
+      "Remove duplicate bookmarks",
+    ),
+    "actionDuplicateVideosDesc": MessageLookupByLibrary.simpleMessage(
+      "Removes repeated additions of the same video within each playlist.",
+    ),
+    "actionDuplicateVideosTitle": MessageLookupByLibrary.simpleMessage(
+      "Remove duplicates in playlists",
+    ),
+    "actionEmptyFoldersDesc": MessageLookupByLibrary.simpleMessage(
+      "Recursively removes empty subfolders while protecting Chrome root folders.",
+    ),
+    "actionEmptyFoldersTitle": MessageLookupByLibrary.simpleMessage(
+      "Remove empty folders",
+    ),
+    "actionEmptyPlaylistsDesc": MessageLookupByLibrary.simpleMessage(
+      "Removes empty user playlists while keeping system collections untouched.",
+    ),
+    "actionEmptyPlaylistsTitle": MessageLookupByLibrary.simpleMessage(
+      "Remove empty playlists",
+    ),
+    "actionInactiveSubsDesc": MessageLookupByLibrary.simpleMessage(
+      "Finds subscribed channels with no uploads for a year or more (customizable period) and lets you unsubscribe.",
+    ),
+    "actionInactiveSubsTitle": MessageLookupByLibrary.simpleMessage(
+      "Unsubscribe inactive channels",
+    ),
+    "actionManualMergeFoldersDesc": MessageLookupByLibrary.simpleMessage(
+      "Pick 2 or more folders and combine their bookmarks into one without duplicates.",
+    ),
+    "actionManualMergeFoldersTitle": MessageLookupByLibrary.simpleMessage(
+      "Merge selected folders",
+    ),
+    "actionManualMergePlaylistsDesc": MessageLookupByLibrary.simpleMessage(
+      "Pick 2 or more playlists and combine their videos into one without duplicates.",
+    ),
+    "actionManualMergePlaylistsTitle": MessageLookupByLibrary.simpleMessage(
+      "Merge selected playlists",
+    ),
+    "actionMergeFoldersDesc": MessageLookupByLibrary.simpleMessage(
+      "Merges sibling folders sharing the same name at the same tree level.",
+    ),
+    "actionMergeFoldersTitle": MessageLookupByLibrary.simpleMessage(
+      "Merge duplicate folders",
+    ),
+    "actionMergePlaylistsDesc": MessageLookupByLibrary.simpleMessage(
+      "Merges playlists with identical names and deduplicates their videos.",
+    ),
+    "actionMergePlaylistsTitle": MessageLookupByLibrary.simpleMessage(
+      "Merge duplicate playlists",
+    ),
+    "actionSortByChannelDesc": MessageLookupByLibrary.simpleMessage(
+      "Sorts playlist videos by channel (A–Z) then newest first and locks manual order.",
+    ),
+    "actionSortByChannelTitle": MessageLookupByLibrary.simpleMessage(
+      "Group by channel & lock",
+    ),
+    "actionSortByDomainDesc": MessageLookupByLibrary.simpleMessage(
+      "Sorts folder bookmarks by domain and title and locks manual order.",
+    ),
+    "actionSortByDomainTitle": MessageLookupByLibrary.simpleMessage(
+      "Group by domain & lock",
+    ),
+    "actionUnavailableVideosDesc": MessageLookupByLibrary.simpleMessage(
+      "Detects Deleted video, Private video, and unavailable entries in scope.",
+    ),
+    "actionUnavailableVideosTitle": MessageLookupByLibrary.simpleMessage(
+      "Remove unavailable videos",
+    ),
+    "actionUpgradeHttpsDesc": MessageLookupByLibrary.simpleMessage(
+      "Upgrades legacy http:// links to https:// while skipping localhost and LAN hosts.",
+    ),
+    "actionUpgradeHttpsTitle": MessageLookupByLibrary.simpleMessage(
+      "Upgrade HTTP to HTTPS",
     ),
     "activeStatus": MessageLookupByLibrary.simpleMessage("Active"),
     "addBookmark": MessageLookupByLibrary.simpleMessage("Add"),
@@ -131,6 +242,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "exportNetscapeHtmlFile": MessageLookupByLibrary.simpleMessage(
       "Export to bookmarks.html",
     ),
+    "exportYouTubeCsv": MessageLookupByLibrary.simpleMessage("Export CSV"),
+    "exportYouTubeJson": MessageLookupByLibrary.simpleMessage(
+      "Export JSON (backup)",
+    ),
     "exportedSuccess": MessageLookupByLibrary.simpleMessage(
       "File saved successfully",
     ),
@@ -158,15 +273,49 @@ class MessageLookup extends MessageLookupByLibrary {
       "Import Google Takeout CSV",
     ),
     "importUrlsAction": MessageLookupByLibrary.simpleMessage("Import URLs"),
+    "importYouTubeJson": MessageLookupByLibrary.simpleMessage(
+      "Import JSON (backup)",
+    ),
     "importYouTubeTitle": MessageLookupByLibrary.simpleMessage(
       "Import YouTube",
     ),
     "importedSuccess": m2,
+    "inactiveSubsBadgeDefault": MessageLookupByLibrary.simpleMessage("1y+"),
+    "inactiveSubsCustomMonthsLabel": MessageLookupByLibrary.simpleMessage(
+      "Months",
+    ),
+    "inactiveSubsDialogTitle": MessageLookupByLibrary.simpleMessage(
+      "Inactive YouTube subscriptions",
+    ),
+    "inactiveSubsDoneSnack": m3,
+    "inactiveSubsLastUpload": m4,
+    "inactiveSubsLoading": MessageLookupByLibrary.simpleMessage(
+      "Loading subscriptions…",
+    ),
+    "inactiveSubsMinPeriodLabel": MessageLookupByLibrary.simpleMessage(
+      "No uploads for at least:",
+    ),
+    "inactiveSubsMonthsUnit": MessageLookupByLibrary.simpleMessage("mo"),
+    "inactiveSubsNoUploads": MessageLookupByLibrary.simpleMessage(
+      "No published videos",
+    ),
+    "inactiveSubsNoneFound": MessageLookupByLibrary.simpleMessage(
+      "All subscribed channels uploaded within the selected period.",
+    ),
+    "inactiveSubsOpenChannelTooltip": MessageLookupByLibrary.simpleMessage(
+      "Open channel on YouTube",
+    ),
+    "inactiveSubsPresetMonths": m5,
+    "inactiveSubsPresetYears": m6,
+    "inactiveSubsScanning": m7,
+    "inactiveSubsSummary": m8,
+    "inactiveSubsUnsubscribeButton": m9,
+    "inactiveSubsUnsubscribing": m10,
     "languageEn": MessageLookupByLibrary.simpleMessage("English"),
     "languageLabel": MessageLookupByLibrary.simpleMessage("Language"),
     "languageRu": MessageLookupByLibrary.simpleMessage("Русский"),
     "languageSystem": MessageLookupByLibrary.simpleMessage("System"),
-    "linkedChromeProfile": m3,
+    "linkedChromeProfile": m11,
     "loginCapabilitiesHint": MessageLookupByLibrary.simpleMessage(
       "After signing in, YouTube and Chrome sections activate automatically based on what is found in your Google account.",
     ),
@@ -176,7 +325,24 @@ class MessageLookup extends MessageLookupByLibrary {
     "manualOrderTip": MessageLookupByLibrary.simpleMessage(
       "To drag-reorder items, select a specific collection, choose Manual order, and clear search.",
     ),
-    "moveItemsTitle": m4,
+    "mergeDialogDeleteSources": MessageLookupByLibrary.simpleMessage(
+      "Delete source collections after merge",
+    ),
+    "mergeDialogSourcesFolderLabel": MessageLookupByLibrary.simpleMessage(
+      "Source folders (pick 1 or more)",
+    ),
+    "mergeDialogSourcesPlaylistLabel": MessageLookupByLibrary.simpleMessage(
+      "Source playlists (pick 1 or more)",
+    ),
+    "mergeDialogSubmit": MessageLookupByLibrary.simpleMessage("Merge"),
+    "mergeDialogSummary": m12,
+    "mergeDialogTargetFolderLabel": MessageLookupByLibrary.simpleMessage(
+      "Target folder (merge into)",
+    ),
+    "mergeDialogTargetPlaylistLabel": MessageLookupByLibrary.simpleMessage(
+      "Target playlist (merge into)",
+    ),
+    "moveItemsTitle": m13,
     "moveToAction": MessageLookupByLibrary.simpleMessage("Move to..."),
     "navChrome": MessageLookupByLibrary.simpleMessage("Chrome"),
     "navSettings": MessageLookupByLibrary.simpleMessage("Settings"),
@@ -195,10 +361,28 @@ class MessageLookup extends MessageLookupByLibrary {
     "pasteUrlsLabel": MessageLookupByLibrary.simpleMessage(
       "Paste YouTube URLs (one per line or \"Title | URL\")",
     ),
-    "pendingChangesSummary": m5,
-    "pendingChangesTitle": m6,
+    "pendingChangesSummary": m14,
+    "pendingChangesTitle": m15,
     "playlists": MessageLookupByLibrary.simpleMessage("Playlists"),
     "publishedPrefix": MessageLookupByLibrary.simpleMessage("Published"),
+    "quickActionsAllClean": MessageLookupByLibrary.simpleMessage("All clean"),
+    "quickActionsChoose": MessageLookupByLibrary.simpleMessage("Choose…"),
+    "quickActionsDoneSnack": m16,
+    "quickActionsIssuesFound": m17,
+    "quickActionsRun": MessageLookupByLibrary.simpleMessage("Run"),
+    "quickActionsScan": MessageLookupByLibrary.simpleMessage("Scan…"),
+    "quickActionsScopeAll": MessageLookupByLibrary.simpleMessage(
+      "Scope: all items",
+    ),
+    "quickActionsScopeCollection": m18,
+    "quickActionsSelect": MessageLookupByLibrary.simpleMessage("Select"),
+    "quickActionsStagedNote": MessageLookupByLibrary.simpleMessage(
+      "All actions stage locally — review and click Save & Sync or Cancel at the top.",
+    ),
+    "quickActionsTitle": MessageLookupByLibrary.simpleMessage("Quick actions"),
+    "quickActionsToggleTooltip": MessageLookupByLibrary.simpleMessage(
+      "Quick actions panel",
+    ),
     "recheckAccount": MessageLookupByLibrary.simpleMessage("Recheck account"),
     "reloadConfirmBody": MessageLookupByLibrary.simpleMessage(
       "You have unsaved edits. Reloading from the source will overwrite them.",
@@ -235,7 +419,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "YouTube section is disabled",
     ),
     "selectAll": MessageLookupByLibrary.simpleMessage("Select all"),
-    "selectedCount": m7,
+    "selectedCount": m19,
     "signInWithGoogle": MessageLookupByLibrary.simpleMessage(
       "Sign in with Google",
     ),
@@ -252,10 +436,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "sortSourceAsc": MessageLookupByLibrary.simpleMessage("Channel / Domain"),
     "sortTitleAsc": MessageLookupByLibrary.simpleMessage("Title (A–Z)"),
     "sortTitleDesc": MessageLookupByLibrary.simpleMessage("Title (Z–A)"),
-    "statsCollections": m8,
-    "statsDateSpan": m9,
-    "statsFiltered": m10,
-    "statsItems": m11,
+    "statsCollections": m20,
+    "statsDateSpan": m21,
+    "statsFiltered": m22,
+    "statsItems": m23,
     "subtitleChannelLabel": MessageLookupByLibrary.simpleMessage("Channel"),
     "subtitleDomainLabel": MessageLookupByLibrary.simpleMessage(
       "Domain / Source",
@@ -263,7 +447,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "switchYouTubeAccount": MessageLookupByLibrary.simpleMessage(
       "Switch YouTube account / channel",
     ),
-    "syncFailedError": m12,
+    "syncFailedError": m24,
     "tagsLabel": MessageLookupByLibrary.simpleMessage("Tags (comma separated)"),
     "targetCollectionLabel": MessageLookupByLibrary.simpleMessage(
       "Target collection",
@@ -282,7 +466,24 @@ class MessageLookup extends MessageLookupByLibrary {
     "validationRequired": MessageLookupByLibrary.simpleMessage(
       "Required field",
     ),
-    "youtubeChannelLabel": m13,
+    "watchLaterApiLimitedBadge": MessageLookupByLibrary.simpleMessage("API"),
+    "watchLaterImportTakeout": MessageLookupByLibrary.simpleMessage(
+      "Import Google Takeout CSV",
+    ),
+    "watchLaterOpenYouTube": MessageLookupByLibrary.simpleMessage(
+      "Open Watch Later on YouTube",
+    ),
+    "watchLaterReadPolicy": MessageLookupByLibrary.simpleMessage(
+      "Google YouTube API documentation",
+    ),
+    "watchLaterTitle": MessageLookupByLibrary.simpleMessage("Watch Later"),
+    "watchLaterUnavailableBody": MessageLookupByLibrary.simpleMessage(
+      "Under Google\'s policy since 2016, the official YouTube Data API v3 does not expose the system Watch Later (WL) playlist to third-party apps. You can open it directly on YouTube or import it via Google Takeout CSV.",
+    ),
+    "watchLaterUnavailableTitle": MessageLookupByLibrary.simpleMessage(
+      "Watch Later is restricted by Google policy",
+    ),
+    "youtubeChannelLabel": m25,
     "youtubeMultiAccountHint": MessageLookupByLibrary.simpleMessage(
       "If you have multiple YouTube channels or a Brand Account, tap \'Switch YouTube account / channel\' and select the right channel in Google.",
     ),

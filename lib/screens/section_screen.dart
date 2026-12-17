@@ -17,11 +17,21 @@ import '../widgets/disabled_section_view.dart';
 import '../widgets/import_dialog.dart';
 import '../widgets/move_items_dialog.dart';
 import '../widgets/pending_changes_bar.dart';
+import '../widgets/quick_actions_pane.dart';
 
-class SectionScreen extends StatelessWidget {
+class SectionScreen extends StatefulWidget {
   const SectionScreen({super.key, required this.section});
 
   final BookmarkSection section;
+
+  @override
+  State<SectionScreen> createState() => _SectionScreenState();
+}
+
+class _SectionScreenState extends State<SectionScreen> {
+  bool _showQuickActions = true;
+
+  BookmarkSection get section => widget.section;
 
   Future<void> _recheckAccount(BuildContext context) async {
     final session = context.read<UserSessionProvider>();
@@ -117,11 +127,14 @@ class SectionScreen extends StatelessWidget {
       collections = <BookmarkCollection>[defaultCol];
     }
     if (!context.mounted) return;
+    final selectedCol = provider.selectedCollectionId(section);
     final result = await BookmarkEditorDialog.show(
       context,
       section: section,
       collections: collections,
-      initialCollectionId: provider.selectedCollectionId(section),
+      initialCollectionId: selectedCol == BookmarkProvider.virtualWatchLaterId
+          ? null
+          : selectedCol,
     );
     if (!context.mounted || result == null) return;
     provider.addItem(
@@ -275,6 +288,32 @@ class SectionScreen extends StatelessWidget {
     );
   }
 
+  void _openQuickActionsSheet(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (sheetCtx) => FractionallySizedBox(
+        heightFactor: 0.82,
+        child: QuickActionsPane(
+          section: section,
+          onClose: () => Navigator.of(sheetCtx).pop(),
+          onActionApplied: (count) => _notifyActionApplied(context, count),
+        ),
+      ),
+    );
+  }
+
+  void _notifyActionApplied(BuildContext context, int count) {
+    if (!context.mounted) return;
+    final l10n = S.of(context);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(l10n.quickActionsDoneSnack(count))),
+      );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = S.of(context);
@@ -282,6 +321,10 @@ class SectionScreen extends StatelessWidget {
     final provider = context.watch<BookmarkProvider>();
     final user = session.user;
     final isEnabled = user?.hasSection(section) ?? false;
+    final cleanupAnalysis = isEnabled ? provider.analyzeCleanup(section) : null;
+    final availableBodyWidth = MediaQuery.sizeOf(context).width;
+    final isThreePaneWindow =
+        availableBodyWidth >= AppTheme.threePaneBreakpoint + 80;
 
     final title = section == BookmarkSection.youtube
         ? l10n.navYouTube
@@ -310,6 +353,31 @@ class SectionScreen extends StatelessWidget {
             ],
           ],
         ),
+        actions: <Widget>[
+          if (isEnabled && cleanupAnalysis != null)
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: IconButton(
+                tooltip: l10n.quickActionsToggleTooltip,
+                icon: Badge(
+                  isLabelVisible: cleanupAnalysis.totalActionableCount > 0,
+                  label: Text('${cleanupAnalysis.totalActionableCount}'),
+                  child: Icon(
+                    _showQuickActions && isThreePaneWindow
+                        ? Icons.auto_fix_high
+                        : Icons.auto_fix_high_outlined,
+                  ),
+                ),
+                onPressed: () {
+                  if (isThreePaneWindow) {
+                    setState(() => _showQuickActions = !_showQuickActions);
+                  } else {
+                    _openQuickActionsSheet(context);
+                  }
+                },
+              ),
+            ),
+        ],
       ),
       body: !isEnabled
           ? DisabledSectionView(
@@ -340,6 +408,8 @@ class SectionScreen extends StatelessWidget {
                 Expanded(
                   child: LayoutBuilder(
                     builder: (context, constraints) {
+                      final isThreePane =
+                          constraints.maxWidth >= AppTheme.threePaneBreakpoint;
                       final isWide =
                           constraints.maxWidth >= AppTheme.wideLayoutBreakpoint;
                       final colorScheme = Theme.of(context).colorScheme;
@@ -354,6 +424,17 @@ class SectionScreen extends StatelessWidget {
                         ),
                       );
 
+                      final collectionPaneWidget = CollectionPane(
+                        section: section,
+                        onCreateCollection: () => _createCollection(context),
+                        onEditCollection: (col) =>
+                            _editCollection(context, col),
+                        onDeleteCollection: (col) =>
+                            _deleteCollection(context, col),
+                        onImport: () =>
+                            ImportDialog.show(context, section: section),
+                      );
+
                       final listPane = BookmarkListPane(
                         section: section,
                         onAddItem: () => _addItem(context),
@@ -364,6 +445,60 @@ class SectionScreen extends StatelessWidget {
                         onImportExport: () =>
                             ImportDialog.show(context, section: section),
                       );
+
+                      if (isThreePane && _showQuickActions) {
+                        return SafeArea(
+                          top: false,
+                          bottom: false,
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(
+                              AppTheme.paneOuterPadding,
+                              8,
+                              AppTheme.paneOuterPadding,
+                              AppTheme.paneOuterPadding,
+                            ),
+                            child: Row(
+                              children: <Widget>[
+                                SizedBox(
+                                  width: 268,
+                                  child: Material(
+                                    color: colorScheme.surfaceContainerLow,
+                                    shape: paneShape,
+                                    clipBehavior: Clip.antiAlias,
+                                    child: collectionPaneWidget,
+                                  ),
+                                ),
+                                const SizedBox(width: AppTheme.paneGap),
+                                Expanded(
+                                  child: Material(
+                                    color: colorScheme.surfaceContainerLow,
+                                    shape: paneShape,
+                                    clipBehavior: Clip.antiAlias,
+                                    child: listPane,
+                                  ),
+                                ),
+                                const SizedBox(width: AppTheme.paneGap),
+                                SizedBox(
+                                  width: 300,
+                                  child: Material(
+                                    color: colorScheme.surfaceContainerLow,
+                                    shape: paneShape,
+                                    clipBehavior: Clip.antiAlias,
+                                    child: QuickActionsPane(
+                                      section: section,
+                                      onClose: () => setState(
+                                        () => _showQuickActions = false,
+                                      ),
+                                      onActionApplied: (count) =>
+                                          _notifyActionApplied(context, count),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      }
 
                       if (isWide) {
                         return SafeArea(
@@ -384,19 +519,7 @@ class SectionScreen extends StatelessWidget {
                                     color: colorScheme.surfaceContainerLow,
                                     shape: paneShape,
                                     clipBehavior: Clip.antiAlias,
-                                    child: CollectionPane(
-                                      section: section,
-                                      onCreateCollection: () =>
-                                          _createCollection(context),
-                                      onEditCollection: (col) =>
-                                          _editCollection(context, col),
-                                      onDeleteCollection: (col) =>
-                                          _deleteCollection(context, col),
-                                      onImport: () => ImportDialog.show(
-                                        context,
-                                        section: section,
-                                      ),
-                                    ),
+                                    child: collectionPaneWidget,
                                   ),
                                 ),
                                 const SizedBox(width: AppTheme.paneGap),
@@ -448,8 +571,36 @@ class _MobileCollectionChipsBar extends StatelessWidget {
     final l10n = S.of(context);
     final provider = context.watch<BookmarkProvider>();
     final pinned = provider.pinnedCollectionsFor(section);
+    final likedPinned = pinned.where((c) => c.isLikedVideos).toList();
+    final watchLaterPinned = pinned.where((c) => c.isWatchLater).toList();
+    final showVirtualWatchLater =
+        section == BookmarkSection.youtube &&
+        !provider.hasRealWatchLaterCollection();
     final collections = provider.regularVisibleCollectionsFor(section);
     final selectedId = provider.selectedCollectionId(section);
+
+    Widget buildPinnedChip(BookmarkCollection col) {
+      final count = provider.itemCountForCollection(col.id);
+      return Padding(
+        padding: const EdgeInsets.only(right: 8),
+        child: DragTarget<BookmarkDragPayload>(
+          onWillAcceptWithDetails: (details) => details.data.section == section,
+          onAcceptWithDetails: (details) =>
+              provider.moveItems(details.data.itemIds, col.id),
+          builder: (context, candidates, _) => ChoiceChip(
+            avatar: Icon(
+              col.isLikedVideos
+                  ? Icons.thumb_up_outlined
+                  : Icons.watch_later_outlined,
+              size: 16,
+            ),
+            label: Text('${col.title} ($count)'),
+            selected: selectedId == col.id || candidates.isNotEmpty,
+            onSelected: (_) => provider.selectCollection(section, col.id),
+          ),
+        ),
+      );
+    }
 
     return SizedBox(
       height: 54,
@@ -469,29 +620,21 @@ class _MobileCollectionChipsBar extends StatelessWidget {
               onPressed: onOpenAllSheet,
             ),
           ),
-          ...pinned.map((col) {
-            final count = provider.itemCountForCollection(col.id);
-            return Padding(
+          ...likedPinned.map(buildPinnedChip),
+          ...watchLaterPinned.map(buildPinnedChip),
+          if (showVirtualWatchLater)
+            Padding(
               padding: const EdgeInsets.only(right: 8),
-              child: DragTarget<BookmarkDragPayload>(
-                onWillAcceptWithDetails: (details) =>
-                    details.data.section == section,
-                onAcceptWithDetails: (details) =>
-                    provider.moveItems(details.data.itemIds, col.id),
-                builder: (context, candidates, _) => ChoiceChip(
-                  avatar: Icon(
-                    col.isLikedVideos
-                        ? Icons.thumb_up_outlined
-                        : Icons.watch_later_outlined,
-                    size: 16,
-                  ),
-                  label: Text('${col.title} ($count)'),
-                  selected: selectedId == col.id || candidates.isNotEmpty,
-                  onSelected: (_) => provider.selectCollection(section, col.id),
+              child: ChoiceChip(
+                avatar: const Icon(Icons.watch_later_outlined, size: 16),
+                label: Text(l10n.watchLaterTitle),
+                selected: provider.isVirtualWatchLaterSelected,
+                onSelected: (_) => provider.selectCollection(
+                  BookmarkSection.youtube,
+                  BookmarkProvider.virtualWatchLaterId,
                 ),
               ),
-            );
-          }),
+            ),
           Padding(
             padding: const EdgeInsets.only(right: 8),
             child: ChoiceChip(

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../generated/l10n.dart';
 import '../models/bookmark_item.dart';
@@ -89,9 +90,18 @@ class _BookmarkListPaneState extends State<BookmarkListPane> {
       onImportExport: widget.onImportExport,
     );
 
+    final isVirtualWatchLater =
+        widget.section == BookmarkSection.youtube &&
+        bookmarkProvider.isVirtualWatchLaterSelected;
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final isTightHeight = constraints.maxHeight < 420;
+        if (isVirtualWatchLater) {
+          return _WatchLaterUnavailableView(
+            onImportTakeout: widget.onImportExport,
+          );
+        }
         if (isTightHeight) {
           final compactHeader = _BookmarkListHeader(
             section: widget.section,
@@ -537,6 +547,106 @@ class _BookmarkListHeader extends StatelessWidget {
           ),
         const Divider(height: 1),
       ],
+    );
+  }
+}
+
+class _WatchLaterUnavailableView extends StatelessWidget {
+  const _WatchLaterUnavailableView({required this.onImportTakeout});
+
+  final VoidCallback onImportTakeout;
+
+  static const String _watchLaterWebUrl =
+      'https://www.youtube.com/playlist?list=WL';
+  static const String _googlePolicyDocsUrl =
+      'https://developers.google.com/youtube/v3/revision_history#september-15,-2016';
+
+  Future<void> _openExternal(String rawUrl) async {
+    final uri = Uri.tryParse(rawUrl);
+    if (uri != null) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = S.of(context);
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  CircleAvatar(
+                    radius: 28,
+                    backgroundColor: colorScheme.secondaryContainer,
+                    child: Icon(
+                      Icons.watch_later_outlined,
+                      size: 28,
+                      color: colorScheme.onSecondaryContainer,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    l10n.watchLaterUnavailableTitle,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    l10n.watchLaterUnavailableBody,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    alignment: WrapAlignment.center,
+                    children: <Widget>[
+                      FilledButton.icon(
+                        onPressed: () => _openExternal(_watchLaterWebUrl),
+                        icon: const Icon(Icons.open_in_new, size: 18),
+                        label: Text(l10n.watchLaterOpenYouTube),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () => _openExternal(_googlePolicyDocsUrl),
+                        icon: const Icon(Icons.policy_outlined, size: 18),
+                        label: Text(l10n.watchLaterReadPolicy),
+                      ),
+                      TextButton.icon(
+                        onPressed: onImportTakeout,
+                        icon: const Icon(Icons.upload_file_outlined, size: 18),
+                        label: Text(l10n.watchLaterImportTakeout),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  SelectableText(
+                    '$_watchLaterWebUrl\n$_googlePolicyDocsUrl',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

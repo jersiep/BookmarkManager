@@ -8,27 +8,35 @@ import '../models/bookmark_section.dart';
 import '../models/bookmark_sort.dart';
 import '../models/workspace_diff.dart';
 import '../models/workspace_stats.dart';
+import '../models/youtube_subscription.dart';
 import '../services/account_capability_service.dart';
 import '../services/chrome_bookmark_parser.dart';
 import '../services/chrome_local_reader.dart';
+import '../services/demo_workspace_service.dart';
+import '../services/workspace_cleanup_service.dart';
 import '../services/workspace_diff_service.dart';
 import '../utils/url_utils.dart';
 
 class BookmarkProvider extends ChangeNotifier {
+  static const String virtualWatchLaterId = '__yt_virtual_watch_later__';
+
   BookmarkProvider({
     required YouTubeApi youtubeApi,
     ChromeLocalReader chromeReader = const ChromeLocalReader(),
     ChromeBookmarkParser chromeParser = const ChromeBookmarkParser(),
     WorkspaceDiffService diffService = const WorkspaceDiffService(),
+    WorkspaceCleanupService cleanupService = const WorkspaceCleanupService(),
   }) : _youtubeApi = youtubeApi,
        _chromeReader = chromeReader,
        _chromeParser = chromeParser,
-       _diffService = diffService;
+       _diffService = diffService,
+       _cleanupService = cleanupService;
 
   final YouTubeApi _youtubeApi;
   final ChromeLocalReader _chromeReader;
   final ChromeBookmarkParser _chromeParser;
   final WorkspaceDiffService _diffService;
+  final WorkspaceCleanupService _cleanupService;
 
   List<BookmarkCollection> _committedCollections = <BookmarkCollection>[];
   List<BookmarkItem> _committedItems = <BookmarkItem>[];
@@ -56,6 +64,7 @@ class BookmarkProvider extends ChangeNotifier {
   int _localIdCounter = 0;
   bool _isSyncing = false;
   String? _syncError;
+  List<YouTubeSubscription>? _demoSubscriptions;
 
   bool get isSyncing => _isSyncing;
   String? get syncError => _syncError;
@@ -63,6 +72,14 @@ class BookmarkProvider extends ChangeNotifier {
 
   String? selectedCollectionId(BookmarkSection section) =>
       _selectedCollectionIds[section];
+
+  bool hasRealWatchLaterCollection() => _workingCollections.any(
+    (c) => c.section == BookmarkSection.youtube && c.isWatchLater,
+  );
+
+  bool get isVirtualWatchLaterSelected =>
+      _selectedCollectionIds[BookmarkSection.youtube] == virtualWatchLaterId &&
+      !hasRealWatchLaterCollection();
 
   BookmarkSort sortMode(BookmarkSection section) =>
       _sortModes[section] ?? BookmarkSort.manual;
@@ -102,6 +119,7 @@ class BookmarkProvider extends ChangeNotifier {
     _searchQueries[BookmarkSection.chrome] = '';
     _selectedItemIds.clear();
     _collapsedCollectionIds.clear();
+    _demoSubscriptions = null;
     _syncError = null;
     notifyListeners();
   }
@@ -118,6 +136,7 @@ class BookmarkProvider extends ChangeNotifier {
     _searchQueries[BookmarkSection.chrome] = '';
     _selectedItemIds.clear();
     _collapsedCollectionIds.clear();
+    _demoSubscriptions = null;
     _syncError = null;
     notifyListeners();
   }
@@ -309,6 +328,10 @@ class BookmarkProvider extends ChangeNotifier {
     return _workingItems.where((i) => i.section == section).length;
   }
 
+  List<BookmarkItem> allItemsForSection(BookmarkSection section) {
+    return _workingItems.where((i) => i.section == section).toList();
+  }
+
   List<BookmarkItem> visibleItems(BookmarkSection section) {
     final selectedCol = _selectedCollectionIds[section];
     final query = (_searchQueries[section] ?? '').trim().toLowerCase();
@@ -389,6 +412,9 @@ class BookmarkProvider extends ChangeNotifier {
   }
 
   bool canReorderItems(BookmarkSection section) {
+    if (section == BookmarkSection.youtube && isVirtualWatchLaterSelected) {
+      return false;
+    }
     return _selectedCollectionIds[section] != null &&
         sortMode(section) == BookmarkSort.manual &&
         (_searchQueries[section] ?? '').trim().isEmpty;
@@ -784,6 +810,383 @@ class BookmarkProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  CleanupAnalysis analyzeCleanup(BookmarkSection section) {
+    return _cleanupService.analyze(
+      section: section,
+      collections: _workingCollections,
+      items: _workingItems,
+      selectedCollectionId: _selectedCollectionIds[section],
+    );
+  }
+
+  void selectItemsByIds(Iterable<String> itemIds) {
+    final existing = _workingItems.map((i) => i.id).toSet();
+    _selectedItemIds
+      ..clear()
+      ..addAll(itemIds.where(existing.contains));
+    notifyListeners();
+  }
+
+  int runCleanupAction(BookmarkSection section, CleanupActionId actionId) {
+    final analysis = analyzeCleanup(section);
+    final now = DateTime.now().toUtc();
+
+    switch (actionId) {
+      case CleanupActionId.removeUnavailableVideos:
+        final count = analysis.unavailableVideoIds.length;
+        if (count == 0) return 0;
+        deleteItems(analysis.unavailableVideoIds);
+        return count;
+
+      case CleanupActionId.removeDuplicateItems:
+        final count = analysis.duplicateItemIds.length;
+        if (count == 0) return 0;
+        deleteItems(analysis.duplicateItemIds);
+        return count;
+
+      case CleanupActionId.removeEmptyCollections:
+        final removeIds = analysis.emptyCollectionIds.toSet();
+        if (removeIds.isEmpty) return 0;
+        _workingCollections = _workingCollections
+            .where((c) => !removeIds.contains(c.id))
+            .toList();
+        _collapsedCollectionIds.removeAll(removeIds);
+        if (removeIds.contains(_selectedCollectionIds[section])) {
+          _selectedCollectionIds[section] = null;
+        }
+        _normalizeCollectionOrders(section);
+        notifyListeners();
+        return removeIds.length;
+
+      case CleanupActionId.mergeDuplicateCollections:
+        if (analysis.duplicateCollectionGroups.isEmpty) return 0;
+        final dupToKeep = <String, String>{};
+        analysis.duplicateCollectionGroups.forEach((keepId, dupIds) {
+          for (final dupId in dupIds) {
+            dupToKeep[dupId] = keepId;
+          }
+        });
+
+        // Re-parent any child folders under merged collections to the kept folder.
+        _workingCollections = _workingCollections
+            .where((c) => !dupToKeep.containsKey(c.id))
+            .map((c) {
+              final nextParent = c.parentId != null
+                  ? (dupToKeep[c.parentId!] ?? c.parentId)
+                  : null;
+              return nextParent == c.parentId
+                  ? c
+                  : c.copyWith(parentId: nextParent, updatedAt: now);
+            })
+            .toList();
+
+        // Keep canonical items in each target folder and drop duplicates moved in.
+        final seenKeysByTarget = <String, Set<String>>{};
+        final nextOrderByTarget = <String, int>{};
+        for (final keepId in analysis.duplicateCollectionGroups.keys) {
+          final existingInKeep = _workingItems
+              .where((i) => i.collectionId == keepId)
+              .toList();
+          seenKeysByTarget[keepId] = existingInKeep
+              .map(WorkspaceCleanupService.canonicalDedupeKey)
+              .toSet();
+          nextOrderByTarget[keepId] = _nextItemOrderInCollection(keepId);
+        }
+
+        final updatedItems = <BookmarkItem>[];
+        for (final item in _workingItems) {
+          final targetKeepId = dupToKeep[item.collectionId];
+          if (targetKeepId == null) {
+            updatedItems.add(item);
+            continue;
+          }
+          final seenKeys = seenKeysByTarget[targetKeepId]!;
+          final dedupeKey = WorkspaceCleanupService.canonicalDedupeKey(item);
+          if (!seenKeys.add(dedupeKey)) {
+            _selectedItemIds.remove(item.id);
+            continue;
+          }
+          final nextOrder = nextOrderByTarget[targetKeepId]!;
+          nextOrderByTarget[targetKeepId] = nextOrder + 1;
+          updatedItems.add(
+            item.copyWith(
+              collectionId: targetKeepId,
+              order: nextOrder,
+              updatedAt: now,
+            ),
+          );
+        }
+        _workingItems = updatedItems;
+        _collapsedCollectionIds.removeAll(dupToKeep.keys);
+        final selected = _selectedCollectionIds[section];
+        if (selected != null && dupToKeep.containsKey(selected)) {
+          _selectedCollectionIds[section] = dupToKeep[selected];
+        }
+        _normalizeCollectionOrders(section);
+        for (final keepId in analysis.duplicateCollectionGroups.keys) {
+          _normalizeItemOrders(keepId);
+        }
+        notifyListeners();
+        return dupToKeep.length;
+
+      case CleanupActionId.cleanTrackingUrls:
+        if (analysis.cleanableUrls.isEmpty) return 0;
+        _workingItems = _workingItems.map((item) {
+          final cleaned = analysis.cleanableUrls[item.id];
+          if (cleaned == null) return item;
+          var nextSubtitle = item.subtitle;
+          if (section == BookmarkSection.chrome) {
+            final currentHost = UrlUtils.extractHost(item.url);
+            if (nextSubtitle.isEmpty || nextSubtitle == currentHost) {
+              nextSubtitle = UrlUtils.extractHost(cleaned);
+            }
+          }
+          return item.copyWith(
+            url: cleaned,
+            subtitle: nextSubtitle,
+            updatedAt: now,
+          );
+        }).toList();
+        notifyListeners();
+        return analysis.cleanableUrls.length;
+
+      case CleanupActionId.upgradeHttpToHttps:
+        if (analysis.upgradableHttpUrls.isEmpty) return 0;
+        _workingItems = _workingItems.map((item) {
+          final upgraded = analysis.upgradableHttpUrls[item.id];
+          if (upgraded == null) return item;
+          return item.copyWith(url: upgraded, updatedAt: now);
+        }).toList();
+        notifyListeners();
+        return analysis.upgradableHttpUrls.length;
+
+      case CleanupActionId.sortBySourceAndLock:
+        if (analysis.sortableItemCount == 0) return 0;
+        final selectedCol = _selectedCollectionIds[section];
+        final targetCols = collectionsFor(section)
+            .where((c) => selectedCol == null || c.id == selectedCol)
+            .toList();
+        final orderMap = <String, int>{};
+        var affected = 0;
+
+        for (final col in targetCols) {
+          final colItems =
+              _workingItems.where((i) => i.collectionId == col.id).toList()
+                ..sort((a, b) => a.order.compareTo(b.order));
+          if (colItems.length < 2) continue;
+          final sorted = WorkspaceCleanupService.sortedCollectionItems(
+            colItems,
+            section: section,
+          );
+          var differs = false;
+          for (var i = 0; i < colItems.length; i++) {
+            if (colItems[i].id != sorted[i].id) {
+              differs = true;
+              break;
+            }
+          }
+          if (!differs) continue;
+          affected += colItems.length;
+          for (var i = 0; i < sorted.length; i++) {
+            orderMap[sorted[i].id] = i;
+          }
+        }
+        if (affected == 0) return 0;
+        _workingItems = _workingItems.map((item) {
+          final newOrder = orderMap[item.id];
+          return newOrder == null
+              ? item
+              : item.copyWith(order: newOrder, updatedAt: now);
+        }).toList();
+        _sortModes[section] = BookmarkSort.manual;
+        notifyListeners();
+        return affected;
+    }
+  }
+
+  int mergeCollections({
+    required BookmarkSection section,
+    required List<String> sourceCollectionIds,
+    required String targetCollectionId,
+    bool deleteSources = true,
+  }) {
+    final targetCol = _workingCollections
+        .where((c) => c.section == section && c.id == targetCollectionId)
+        .firstOrNull;
+    if (targetCol == null) return 0;
+
+    final sectionColMap = <String, BookmarkCollection>{
+      for (final c in _workingCollections)
+        if (c.section == section) c.id: c,
+    };
+
+    final validSourceIds = <String>{};
+    for (final id in sourceCollectionIds) {
+      if (id != targetCollectionId && sectionColMap.containsKey(id)) {
+        validSourceIds.add(id);
+      }
+    }
+    if (validSourceIds.isEmpty) return 0;
+
+    final now = DateTime.now().toUtc();
+    final deletableSourceIds = deleteSources
+        ? validSourceIds.where((id) {
+            final col = sectionColMap[id]!;
+            return !col.isPinnedSystemCollection &&
+                !WorkspaceCleanupService.isProtectedChromeRoot(col);
+          }).toSet()
+        : <String>{};
+
+    // Determine safe fallback parent for target if one of its ancestors is deleted.
+    String? safeTargetParentId = targetCol.parentId;
+    final seenTargetAncestors = <String>{targetCollectionId};
+    while (safeTargetParentId != null &&
+        deletableSourceIds.contains(safeTargetParentId)) {
+      if (!seenTargetAncestors.add(safeTargetParentId)) {
+        safeTargetParentId = null;
+        break;
+      }
+      safeTargetParentId = sectionColMap[safeTargetParentId]?.parentId;
+    }
+
+    if (deletableSourceIds.isNotEmpty) {
+      _workingCollections = _workingCollections
+          .where((c) => !deletableSourceIds.contains(c.id))
+          .map((c) {
+            if (c.section != section) return c;
+            if (c.id == targetCollectionId) {
+              if (safeTargetParentId == c.parentId) return c;
+              return c.copyWith(
+                parentId: safeTargetParentId,
+                clearParentId: safeTargetParentId == null,
+                updatedAt: now,
+              );
+            }
+            if (c.parentId != null && deletableSourceIds.contains(c.parentId)) {
+              return c.copyWith(parentId: targetCollectionId, updatedAt: now);
+            }
+            return c;
+          })
+          .toList();
+      _collapsedCollectionIds.removeAll(deletableSourceIds);
+    }
+
+    final seenKeys = _workingItems
+        .where((i) => i.collectionId == targetCollectionId)
+        .map(WorkspaceCleanupService.canonicalDedupeKey)
+        .toSet();
+    var nextOrder = _nextItemOrderInCollection(targetCollectionId);
+
+    final colOrderById = <String, int>{
+      for (final c in collectionsFor(section)) c.id: c.order,
+    };
+    final sourceItems =
+        _workingItems
+            .where((i) => validSourceIds.contains(i.collectionId))
+            .toList()
+          ..sort((a, b) {
+            final colCmp = (colOrderById[a.collectionId] ?? 0).compareTo(
+              colOrderById[b.collectionId] ?? 0,
+            );
+            return colCmp != 0 ? colCmp : a.order.compareTo(b.order);
+          });
+
+    if (deleteSources) {
+      final dropIds = <String>{};
+      final remappedById = <String, BookmarkItem>{};
+      for (final item in sourceItems) {
+        final key = WorkspaceCleanupService.canonicalDedupeKey(item);
+        if (!seenKeys.add(key)) {
+          dropIds.add(item.id);
+        } else {
+          remappedById[item.id] = item.copyWith(
+            collectionId: targetCollectionId,
+            order: nextOrder++,
+            updatedAt: now,
+          );
+        }
+      }
+      _workingItems = _workingItems
+          .where((i) => !dropIds.contains(i.id))
+          .map((i) => remappedById[i.id] ?? i)
+          .toList();
+    } else {
+      final copied = <BookmarkItem>[];
+      for (final item in sourceItems) {
+        final key = WorkspaceCleanupService.canonicalDedupeKey(item);
+        if (!seenKeys.add(key)) continue;
+        copied.add(
+          item.copyWith(
+            id: 'item_${section.name}_${now.microsecondsSinceEpoch}_${++_localIdCounter}',
+            collectionId: targetCollectionId,
+            order: nextOrder++,
+            clearExternalId: true,
+            updatedAt: now,
+          ),
+        );
+      }
+      if (copied.isNotEmpty) {
+        _workingItems = <BookmarkItem>[..._workingItems, ...copied];
+      }
+    }
+
+    _selectedItemIds.clear();
+    selectCollection(section, targetCollectionId);
+    _normalizeCollectionOrders(section);
+    _normalizeItemOrders(targetCollectionId);
+    notifyListeners();
+    return validSourceIds.length;
+  }
+
+  Future<List<YouTubeSubscription>> loadYouTubeSubscriptions({
+    required bool isDemo,
+    void Function(int checked, int total)? onProgress,
+  }) async {
+    if (isDemo) {
+      _demoSubscriptions ??= const DemoWorkspaceService()
+          .buildDemoSubscriptions();
+      final list = List<YouTubeSubscription>.from(_demoSubscriptions!);
+      onProgress?.call(list.length, list.length);
+      return list;
+    }
+    return _youtubeApi.fetchSubscriptionsWithLastUpload(onProgress: onProgress);
+  }
+
+  Future<({int removed, List<String> errors})> unsubscribeYouTubeChannels({
+    required bool isDemo,
+    required List<YouTubeSubscription> subscriptions,
+    void Function(int done, int total)? onProgress,
+  }) async {
+    if (subscriptions.isEmpty) {
+      return (removed: 0, errors: const <String>[]);
+    }
+
+    final total = subscriptions.length;
+    if (isDemo) {
+      final removeIds = subscriptions.map((s) => s.subscriptionId).toSet();
+      _demoSubscriptions = (_demoSubscriptions ?? <YouTubeSubscription>[])
+          .where((s) => !removeIds.contains(s.subscriptionId))
+          .toList();
+      onProgress?.call(total, total);
+      return (removed: subscriptions.length, errors: const <String>[]);
+    }
+
+    var removed = 0;
+    var done = 0;
+    final errors = <String>[];
+    for (final sub in subscriptions) {
+      try {
+        await _youtubeApi.deleteSubscription(sub.subscriptionId);
+        removed++;
+      } catch (e) {
+        errors.add('${sub.channelTitle}: $e');
+      }
+      done++;
+      onProgress?.call(done, total);
+    }
+    return (removed: removed, errors: errors);
+  }
+
   void mergeImported({
     required BookmarkSection section,
     required List<BookmarkCollection> collections,
@@ -841,6 +1244,16 @@ class BookmarkProvider extends ChangeNotifier {
       ...newCols,
     ];
     _workingItems = <BookmarkItem>[..._workingItems, ...newItems];
+    if (section == BookmarkSection.youtube &&
+        _selectedCollectionIds[BookmarkSection.youtube] ==
+            virtualWatchLaterId) {
+      final importedWatchLater = newCols
+          .where((c) => c.isWatchLater)
+          .firstOrNull;
+      if (importedWatchLater != null) {
+        _selectedCollectionIds[BookmarkSection.youtube] = importedWatchLater.id;
+      }
+    }
     notifyListeners();
   }
 

@@ -209,5 +209,143 @@
   "collapseFolder": "Collapse folder",
   "expandFolder": "Expand folder",
   "collapseAllFolders": "Collapse all folders",
-  "expandAllFolders": "Expand all folders"
+  "expandAllFolders": "Expand all folders",
+  "quickActionsTitle": "Quick actions",
+  "quickActionsToggleTooltip": "Quick actions panel",
+  "quickActionsScopeAll": "Scope: all items",
+  "quickActionsScopeCollection": "Scope: {name}",
+  "@quickActionsScopeCollection": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "quickActionsAllClean": "All clean",
+  "quickActionsIssuesFound": "{count} items to clean",
+  "@quickActionsIssuesFound": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "quickActionsStagedNote": "All actions stage locally — review and click Save & Sync or Cancel at the top.",
+  "quickActionsRun": "Run",
+  "quickActionsSelect": "Select",
+  "quickActionsDoneSnack": "Staged {count} change(s). Click Save & Sync or Cancel to revert.",
+  "@quickActionsDoneSnack": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "actionUnavailableVideosTitle": "Remove unavailable videos",
+  "actionUnavailableVideosDesc": "Detects Deleted video, Private video, and unavailable entries in scope.",
+  "actionDuplicateVideosTitle": "Remove duplicates in playlists",
+  "actionDuplicateVideosDesc": "Removes repeated additions of the same video within each playlist.",
+  "actionDuplicateBookmarksTitle": "Remove duplicate bookmarks",
+  "actionDuplicateBookmarksDesc": "Finds matching URLs (ignoring UTM params and trailing slashes) and drops copies.",
+  "actionEmptyPlaylistsTitle": "Remove empty playlists",
+  "actionEmptyPlaylistsDesc": "Removes empty user playlists while keeping system collections untouched.",
+  "actionEmptyFoldersTitle": "Remove empty folders",
+  "actionEmptyFoldersDesc": "Recursively removes empty subfolders while protecting Chrome root folders.",
+  "actionMergePlaylistsTitle": "Merge duplicate playlists",
+  "actionMergePlaylistsDesc": "Merges playlists with identical names and deduplicates their videos.",
+  "actionMergeFoldersTitle": "Merge duplicate folders",
+  "actionMergeFoldersDesc": "Merges sibling folders sharing the same name at the same tree level.",
+  "actionCleanUrlsTitle": "Strip URL tracking params",
+  "actionCleanUrlsDesc": "Strips utm_*, fbclid, gclid, si, and extra playlist query params from URLs.",
+  "actionUpgradeHttpsTitle": "Upgrade HTTP to HTTPS",
+  "actionUpgradeHttpsDesc": "Upgrades legacy http:// links to https:// while skipping localhost and LAN hosts.",
+  "actionSortByChannelTitle": "Group by channel & lock",
+  "actionSortByChannelDesc": "Sorts playlist videos by channel (A–Z) then newest first and locks manual order.",
+  "actionSortByDomainTitle": "Group by domain & lock",
+  "actionSortByDomainDesc": "Sorts folder bookmarks by domain and title and locks manual order.",
+  "watchLaterTitle": "Watch Later",
+  "watchLaterApiLimitedBadge": "API",
+  "watchLaterUnavailableTitle": "Watch Later is restricted by Google policy",
+  "watchLaterUnavailableBody": "Under Google's policy since 2016, the official YouTube Data API v3 does not expose the system Watch Later (WL) playlist to third-party apps. You can open it directly on YouTube or import it via Google Takeout CSV.",
+  "watchLaterOpenYouTube": "Open Watch Later on YouTube",
+  "watchLaterReadPolicy": "Google YouTube API documentation",
+  "watchLaterImportTakeout": "Import Google Takeout CSV",
+  "actionManualMergePlaylistsTitle": "Merge selected playlists",
+  "actionManualMergePlaylistsDesc": "Pick 2 or more playlists and combine their videos into one without duplicates.",
+  "actionManualMergeFoldersTitle": "Merge selected folders",
+  "actionManualMergeFoldersDesc": "Pick 2 or more folders and combine their bookmarks into one without duplicates.",
+  "quickActionsChoose": "Choose…",
+  "mergeDialogTargetPlaylistLabel": "Target playlist (merge into)",
+  "mergeDialogTargetFolderLabel": "Target folder (merge into)",
+  "mergeDialogSourcesPlaylistLabel": "Source playlists (pick 1 or more)",
+  "mergeDialogSourcesFolderLabel": "Source folders (pick 1 or more)",
+  "mergeDialogDeleteSources": "Delete source collections after merge",
+  "mergeDialogSummary": "Merge {count} source(s) into \"{target}\" (duplicates will be skipped)",
+  "@mergeDialogSummary": {
+    "placeholders": {
+      "count": { "type": "int" },
+      "target": { "type": "String" }
+    }
+  },
+  "mergeDialogSubmit": "Merge",
+  "actionInactiveSubsTitle": "Unsubscribe inactive channels",
+  "actionInactiveSubsDesc": "Finds subscribed channels with no uploads for a year or more (customizable period) and lets you unsubscribe.",
+  "quickActionsScan": "Scan…",
+  "inactiveSubsBadgeDefault": "1y+",
+  "inactiveSubsDialogTitle": "Inactive YouTube subscriptions",
+  "inactiveSubsMinPeriodLabel": "No uploads for at least:",
+  "inactiveSubsMonthsUnit": "mo",
+  "inactiveSubsCustomMonthsLabel": "Months",
+  "inactiveSubsPresetMonths": "{months} mo",
+  "@inactiveSubsPresetMonths": {
+    "placeholders": {
+      "months": { "type": "int" }
+    }
+  },
+  "inactiveSubsPresetYears": "{years} yr",
+  "@inactiveSubsPresetYears": {
+    "placeholders": {
+      "years": { "type": "int" }
+    }
+  },
+  "inactiveSubsScanning": "Checking channels: {checked} of {total}…",
+  "@inactiveSubsScanning": {
+    "placeholders": {
+      "checked": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "inactiveSubsLoading": "Loading subscriptions…",
+  "inactiveSubsSummary": "Inactive: {inactive} of {total}",
+  "@inactiveSubsSummary": {
+    "placeholders": {
+      "inactive": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "inactiveSubsNoneFound": "All subscribed channels uploaded within the selected period.",
+  "inactiveSubsNoUploads": "No published videos",
+  "inactiveSubsLastUpload": "Last upload: {date}",
+  "@inactiveSubsLastUpload": {
+    "placeholders": {
+      "date": { "type": "String" }
+    }
+  },
+  "inactiveSubsUnsubscribeButton": "Unsubscribe ({count})",
+  "@inactiveSubsUnsubscribeButton": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "inactiveSubsUnsubscribing": "Unsubscribing: {done} of {total}…",
+  "@inactiveSubsUnsubscribing": {
+    "placeholders": {
+      "done": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "inactiveSubsDoneSnack": "Unsubscribed from {count} channel(s)",
+  "@inactiveSubsDoneSnack": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "inactiveSubsOpenChannelTooltip": "Open channel on YouTube",
+  "importYouTubeJson": "Import JSON (backup)",
+  "exportYouTubeJson": "Export JSON (backup)",
+  "exportYouTubeCsv": "Export CSV"
 }

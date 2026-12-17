@@ -175,26 +175,12 @@ class BookmarkTile extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              Draggable<BookmarkDragPayload>(
-                data: _dragPayload,
-                feedback: _DragFeedbackBadge(
-                  count: _dragPayload.itemIds.length,
-                  title: item.title,
-                ),
-                child: Tooltip(
-                  message: l10n.dragToFolderTooltip,
-                  child: Padding(
-                    padding: const EdgeInsets.all(6),
-                    child: Icon(
-                      Icons.drive_file_move_outlined,
-                      size: 18,
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              ),
               PopupMenuButton<String>(
                 padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                style: IconButton.styleFrom(
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
                 iconSize: 18,
                 onSelected: (value) {
                   switch (value) {
@@ -238,9 +224,32 @@ class BookmarkTile extends StatelessWidget {
                   index: reorderIndex,
                   child: Tooltip(
                     message: l10n.reorderHandleTooltip,
-                    child: const Padding(
-                      padding: EdgeInsets.only(left: 2),
-                      child: Icon(Icons.drag_handle, size: 20),
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: 2),
+                      child: Icon(
+                        Icons.drag_handle,
+                        size: 18,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                )
+              else
+                Draggable<BookmarkDragPayload>(
+                  data: _dragPayload,
+                  feedback: _DragFeedbackBadge(
+                    count: _dragPayload.itemIds.length,
+                    title: item.title,
+                  ),
+                  child: Tooltip(
+                    message: l10n.dragToFolderTooltip,
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: 2),
+                      child: Icon(
+                        Icons.drag_handle,
+                        size: 18,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
                 ),

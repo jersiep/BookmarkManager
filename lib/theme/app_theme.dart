@@ -4,6 +4,7 @@ import '../models/bookmark_section.dart';
 
 abstract final class AppTheme {
   static const double wideLayoutBreakpoint = 600;
+  static const double threePaneBreakpoint = 1020;
   static const double paneOuterPadding = 16;
   static const double paneGap = 16;
   static const double paneInnerPadding = 16;
