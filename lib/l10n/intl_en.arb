@@ -1,0 +1,213 @@
+{
+  "@@locale": "en",
+  "appTitle": "Bookmark Manager",
+  "navYouTube": "YouTube",
+  "navChrome": "Chrome",
+  "navSettings": "Settings",
+  "loginSubtitle": "Unified manager for YouTube playlists and Chrome bookmarks with native Google sign-in",
+  "loginCapabilitiesHint": "After signing in, YouTube and Chrome sections activate automatically based on what is found in your Google account.",
+  "signInWithGoogle": "Sign in with Google",
+  "signingInProgress": "Signing in and checking account...",
+  "demoSectionTitle": "Demo access without login",
+  "demoSectionSubtitle": "Explore sorting, drag-and-drop, and Save/Cancel sync workflow immediately",
+  "demoAccessButton": "Demo Access",
+  "demoPresetBoth": "YouTube + Chrome",
+  "demoPresetYouTubeOnly": "YouTube only",
+  "demoPresetChromeOnly": "Chrome only",
+  "demoBadge": "Demo",
+  "oauthConfigMissing": "OAuth Client IDs are not configured in .env (see .env.example and README.md) or platform config.",
+  "sectionDisabledTitleYouTube": "YouTube section is disabled",
+  "sectionDisabledDescYouTube": "This Google account does not have a YouTube channel or playlists yet. Create a channel and tap Recheck account.",
+  "sectionDisabledTitleChrome": "Chrome section is disabled",
+  "sectionDisabledDescChrome": "No Chrome bookmarks were found in local browser profiles for this Google account. You can recheck or import from a Chrome profile directory / file.",
+  "recheckAccount": "Recheck account",
+  "importChromeProfile": "Import from Chrome profile / file",
+  "activeStatus": "Active",
+  "disabledStatus": "Disabled",
+  "allCollections": "All items",
+  "playlists": "Playlists",
+  "folders": "Folders",
+  "searchHint": "Search by title, URL, channel, or tags...",
+  "searchPlaylistsHint": "Search playlists...",
+  "searchFoldersHint": "Search folders...",
+  "clearSearch": "Clear search",
+  "sortManual": "Manual order",
+  "sortDateAddedDesc": "Newest first",
+  "sortDateAddedAsc": "Oldest first",
+  "sortDateUpdatedDesc": "Recently updated",
+  "sortTitleAsc": "Title (A–Z)",
+  "sortTitleDesc": "Title (Z–A)",
+  "sortSourceAsc": "Channel / Domain",
+  "applySortAsManual": "Lock current sort as manual",
+  "compactView": "Compact view",
+  "detailedView": "Detailed view",
+  "reloadFromSource": "Reload from source",
+  "reloadConfirmTitle": "Discard unsaved changes?",
+  "reloadConfirmBody": "You have unsaved edits. Reloading from the source will overwrite them.",
+  "importAction": "Import / Export",
+  "addCollection": "New",
+  "addBookmark": "Add",
+  "editAction": "Edit",
+  "deleteAction": "Delete",
+  "openAction": "Open",
+  "copyUrlAction": "Copy URL",
+  "moveToAction": "Move to...",
+  "dragToFolderTooltip": "Drag to a playlist or folder",
+  "reorderHandleTooltip": "Reorder",
+  "selectAll": "Select all",
+  "clearSelection": "Clear selection",
+  "selectedCount": "Selected: {count}",
+  "@selectedCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "statsCollections": "Collections: {count}",
+  "@statsCollections": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "statsItems": "Items: {count}",
+  "@statsItems": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "statsFiltered": "Showing: {visible} of {total}",
+  "@statsFiltered": {
+    "placeholders": {
+      "visible": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "statsDateSpan": "Dates: {from} — {to}",
+  "@statsDateSpan": {
+    "placeholders": {
+      "from": { "type": "String" },
+      "to": { "type": "String" }
+    }
+  },
+  "pendingChangesTitle": "Unsaved changes: {count}",
+  "@pendingChangesTitle": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "pendingChangesSummary": "+{added} add, ~{updated} edit, ⇄{moved} move, ↕{reordered} order, −{deleted} del",
+  "@pendingChangesSummary": {
+    "placeholders": {
+      "added": { "type": "int" },
+      "updated": { "type": "int" },
+      "moved": { "type": "int" },
+      "reordered": { "type": "int" },
+      "deleted": { "type": "int" }
+    }
+  },
+  "saveAndSync": "Save & Sync",
+  "cancelChanges": "Cancel",
+  "changesSavedSuccess": "Changes saved and synced",
+  "changesReverted": "Changes canceled and reverted to the previous state",
+  "syncFailedError": "Sync failed: {error}",
+  "@syncFailedError": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "emptyListTitle": "No items",
+  "emptyListSubtitle": "Add an item manually, import data, or select another collection",
+  "newPlaylistTitle": "New playlist",
+  "editPlaylistTitle": "Edit playlist",
+  "newFolderTitle": "New folder",
+  "editFolderTitle": "Edit folder",
+  "titleLabel": "Title",
+  "descriptionLabel": "Description",
+  "parentFolderLabel": "Parent folder",
+  "rootLevel": "Root level",
+  "urlLabel": "URL",
+  "subtitleChannelLabel": "Channel",
+  "subtitleDomainLabel": "Domain / Source",
+  "notesLabel": "Notes",
+  "tagsLabel": "Tags (comma separated)",
+  "collectionLabel": "Collection",
+  "addedDateLabel": "Added date",
+  "fetchYouTubeMeta": "Fetch from YouTube",
+  "save": "Save",
+  "cancel": "Cancel",
+  "confirmDeleteTitle": "Delete selected?",
+  "confirmDeleteCollectionBody": "Collection \"{title}\" and its nested items will be removed from the working copy (you can Cancel before Save & Sync).",
+  "@confirmDeleteCollectionBody": {
+    "placeholders": {
+      "title": { "type": "String" }
+    }
+  },
+  "confirmDeleteItemsBody": "Delete {count} item(s) from the working copy?",
+  "@confirmDeleteItemsBody": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "moveItemsTitle": "Move ({count})",
+  "@moveItemsTitle": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "importChromeTitle": "Chrome Profiles & Files",
+  "importChromeLocalHint": "Local browser profiles (Firefox-style profile import):",
+  "noLocalChromeProfiles": "No local Chrome/Chromium/Edge/Brave profiles found on this device.",
+  "importChromeJsonFile": "Pick Chrome Bookmarks (JSON) file",
+  "importNetscapeHtmlFile": "Import bookmarks.html (Netscape)",
+  "exportNetscapeHtmlFile": "Export to bookmarks.html",
+  "exportChromeJsonFile": "Export Chrome Bookmarks JSON",
+  "importYouTubeTitle": "Import YouTube",
+  "importTakeoutCsv": "Import Google Takeout CSV",
+  "pasteUrlsLabel": "Paste YouTube URLs (one per line or \"Title | URL\")",
+  "importUrlsAction": "Import URLs",
+  "targetCollectionLabel": "Target collection",
+  "importedSuccess": "Staged into working copy: {collections} collections, {items} items",
+  "@importedSuccess": {
+    "placeholders": {
+      "collections": { "type": "int" },
+      "items": { "type": "int" }
+    }
+  },
+  "exportedSuccess": "File saved successfully",
+  "accountSectionTitle": "Google Account",
+  "signOut": "Sign out",
+  "appearanceSectionTitle": "Appearance & UI",
+  "themeLabel": "Theme",
+  "themeSystem": "System",
+  "themeLight": "Light",
+  "themeDark": "Dark",
+  "languageLabel": "Language",
+  "languageSystem": "System",
+  "languageRu": "Русский",
+  "languageEn": "English",
+  "compactViewSetting": "Compact list layout",
+  "linkedChromeProfile": "Chrome profile: {profile}",
+  "@linkedChromeProfile": {
+    "placeholders": {
+      "profile": { "type": "String" }
+    }
+  },
+  "youtubeChannelLabel": "YouTube channel: {channel}",
+  "@youtubeChannelLabel": {
+    "placeholders": {
+      "channel": { "type": "String" }
+    }
+  },
+  "addedPrefix": "Added",
+  "updatedPrefix": "Updated",
+  "publishedPrefix": "Published",
+  "manualOrderTip": "To drag-reorder items, select a specific collection, choose Manual order, and clear search.",
+  "urlCopied": "URL copied",
+  "validationRequired": "Required field",
+  "validationInvalidUrl": "Enter a valid http/https URL",
+  "switchYouTubeAccount": "Switch YouTube account / channel",
+  "youtubeMultiAccountHint": "If you have multiple YouTube channels or a Brand Account, tap 'Switch YouTube account / channel' and select the right channel in Google.",
+  "collapseFolder": "Collapse folder",
+  "expandFolder": "Expand folder",
+  "collapseAllFolders": "Collapse all folders",
+  "expandAllFolders": "Expand all folders"
+}

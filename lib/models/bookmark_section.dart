@@ -1,0 +1,1 @@
+enum BookmarkSection { youtube, chrome }

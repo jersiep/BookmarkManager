@@ -1,0 +1,229 @@
+{
+  "@@locale": "ru",
+  "appTitle": "Менеджер закладок",
+  "navYouTube": "YouTube",
+  "navChrome": "Chrome",
+  "navSettings": "Настройки",
+  "loginSubtitle": "Единый менеджер плейлистов YouTube и закладок Chrome с нативной авторизацией Google",
+  "loginCapabilitiesHint": "После входа разделы YouTube и Chrome активируются автоматически — в зависимости от того, какие данные найдены у вашего Google-аккаунта.",
+  "signInWithGoogle": "Войти через Google",
+  "signingInProgress": "Выполняется вход и проверка аккаунта...",
+  "demoSectionTitle": "Демо-доступ без входа",
+  "demoSectionSubtitle": "Проверьте сортировку, перетаскивание и режим Сохранить/Отменить на готовых данных",
+  "demoAccessButton": "Демо-доступ",
+  "demoPresetBoth": "YouTube + Chrome",
+  "demoPresetYouTubeOnly": "Только YouTube",
+  "demoPresetChromeOnly": "Только Chrome",
+  "demoBadge": "Демо",
+  "oauthConfigMissing": "Не заданы OAuth Client ID в .env (см. .env.example и README.md) или нативная конфигурация платформы.",
+  "sectionDisabledTitleYouTube": "Раздел YouTube отключён",
+  "sectionDisabledDescYouTube": "У текущего Google-аккаунта не найден канал или плейлисты YouTube. Если вы создали канал, нажмите «Проверить аккаунт».",
+  "sectionDisabledTitleChrome": "Раздел Chrome отключён",
+  "sectionDisabledDescChrome": "Для этого Google-аккаунта не найдены закладки в локальной директории профилей Chrome. Вы можете проверить профили повторно или импортировать закладки из папки профиля / файла.",
+  "recheckAccount": "Проверить аккаунт",
+  "importChromeProfile": "Импорт из профиля Chrome / файла",
+  "activeStatus": "Активен",
+  "disabledStatus": "Отключён",
+  "allCollections": "Все элементы",
+  "playlists": "Плейлисты",
+  "folders": "Папки",
+  "searchHint": "Поиск по названию, URL, каналу или тегам...",
+  "searchPlaylistsHint": "Поиск плейлистов...",
+  "searchFoldersHint": "Поиск папок...",
+  "clearSearch": "Очистить поиск",
+  "sortManual": "Ручной порядок",
+  "sortDateAddedDesc": "Сначала новые",
+  "sortDateAddedAsc": "Сначала старые",
+  "sortDateUpdatedDesc": "Недавно обновлённые",
+  "sortTitleAsc": "По названию (А–Я)",
+  "sortTitleDesc": "По названию (Я–А)",
+  "sortSourceAsc": "По каналу / домену",
+  "applySortAsManual": "Закрепить текущий порядок",
+  "compactView": "Компактный вид",
+  "detailedView": "Подробный вид",
+  "reloadFromSource": "Обновить с источника",
+  "reloadConfirmTitle": "Сбросить несохранённые правки?",
+  "reloadConfirmBody": "Есть несохранённые изменения. Обновление с источника перезапишет их.",
+  "importAction": "Импорт / Экспорт",
+  "addCollection": "Создать",
+  "addBookmark": "Добавить",
+  "editAction": "Изменить",
+  "deleteAction": "Удалить",
+  "openAction": "Открыть",
+  "copyUrlAction": "Копировать URL",
+  "moveToAction": "Переместить в...",
+  "dragToFolderTooltip": "Перетащите в плейлист или папку",
+  "reorderHandleTooltip": "Изменить порядок",
+  "selectAll": "Выбрать все",
+  "clearSelection": "Сбросить выбор",
+  "selectedCount": "Выбрано: {count}",
+  "@selectedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statsCollections": "Коллекций: {count}",
+  "@statsCollections": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statsItems": "Записей: {count}",
+  "@statsItems": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statsFiltered": "Показано: {visible} из {total}",
+  "@statsFiltered": {
+    "placeholders": {
+      "visible": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "statsDateSpan": "Даты: {from} — {to}",
+  "@statsDateSpan": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "pendingChangesTitle": "Несохранённые изменения: {count}",
+  "@pendingChangesTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pendingChangesSummary": "+{added} доб., ~{updated} изм., ⇄{moved} перем., ↕{reordered} сорт., −{deleted} удал.",
+  "@pendingChangesSummary": {
+    "placeholders": {
+      "added": { "type": "int" },
+      "updated": { "type": "int" },
+      "moved": { "type": "int" },
+      "reordered": { "type": "int" },
+      "deleted": { "type": "int" }
+    }
+  },
+  "saveAndSync": "Сохранить и синхронизировать",
+  "cancelChanges": "Отменить",
+  "changesSavedSuccess": "Изменения сохранены и синхронизированы",
+  "changesReverted": "Изменения отменены, восстановлено исходное состояние",
+  "syncFailedError": "Ошибка синхронизации: {error}",
+  "@syncFailedError": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "emptyListTitle": "Список пуст",
+  "emptyListSubtitle": "Добавьте запись вручную, импортируйте или выберите другую коллекцию",
+  "newPlaylistTitle": "Новый плейлист",
+  "editPlaylistTitle": "Редактировать плейлист",
+  "newFolderTitle": "Новая папка",
+  "editFolderTitle": "Редактировать папку",
+  "titleLabel": "Название",
+  "descriptionLabel": "Описание",
+  "parentFolderLabel": "Родительская папка",
+  "rootLevel": "Корневой уровень",
+  "urlLabel": "URL",
+  "subtitleChannelLabel": "Канал",
+  "subtitleDomainLabel": "Домен / Источник",
+  "notesLabel": "Заметки",
+  "tagsLabel": "Теги (через запятую)",
+  "collectionLabel": "Коллекция",
+  "addedDateLabel": "Дата добавления",
+  "fetchYouTubeMeta": "Заполнить с YouTube",
+  "save": "Сохранить",
+  "cancel": "Отмена",
+  "confirmDeleteTitle": "Удалить выбранное?",
+  "confirmDeleteCollectionBody": "Коллекция «{title}» и все вложенные элементы будут удалены из рабочей копии (до нажатия «Сохранить и синхронизировать» удаление можно отменить).",
+  "@confirmDeleteCollectionBody": {
+    "placeholders": {
+      "title": { "type": "String" }
+    }
+  },
+  "confirmDeleteItemsBody": "Удалить записей ({count}) из рабочей копии?",
+  "@confirmDeleteItemsBody": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "moveItemsTitle": "Переместить ({count})",
+  "@moveItemsTitle": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "importChromeTitle": "Профили и файлы Chrome",
+  "importChromeLocalHint": "Локальные профили браузеров (как в импорте Firefox):",
+  "noLocalChromeProfiles": "Локальные профили Chrome/Chromium/Edge/Brave на этом устройстве не обнаружены.",
+  "importChromeJsonFile": "Выбрать файл Chrome Bookmarks (JSON)",
+  "importNetscapeHtmlFile": "Импорт bookmarks.html (Netscape)",
+  "exportNetscapeHtmlFile": "Экспорт в bookmarks.html",
+  "exportChromeJsonFile": "Экспорт в Chrome Bookmarks JSON",
+  "importYouTubeTitle": "Импорт YouTube",
+  "importTakeoutCsv": "Импорт Google Takeout CSV",
+  "pasteUrlsLabel": "Вставить ссылки YouTube (по одной на строку или «Название | URL»)",
+  "importUrlsAction": "Импортировать ссылки",
+  "targetCollectionLabel": "Целевая коллекция",
+  "importedSuccess": "Загружено в рабочую копию: {collections} колл., {items} зап.",
+  "@importedSuccess": {
+    "placeholders": {
+      "collections": { "type": "int" },
+      "items": { "type": "int" }
+    }
+  },
+  "exportedSuccess": "Файл успешно сохранён",
+  "accountSectionTitle": "Аккаунт Google",
+  "signOut": "Выйти",
+  "appearanceSectionTitle": "Оформление и интерфейс",
+  "themeLabel": "Тема",
+  "themeSystem": "Системная",
+  "themeLight": "Светлая",
+  "themeDark": "Тёмная",
+  "languageLabel": "Язык",
+  "languageSystem": "Системный",
+  "languageRu": "Русский",
+  "languageEn": "English",
+  "compactViewSetting": "Компактный режим списков",
+  "linkedChromeProfile": "Профиль Chrome: {profile}",
+  "@linkedChromeProfile": {
+    "placeholders": {
+      "profile": { "type": "String" }
+    }
+  },
+  "youtubeChannelLabel": "Канал YouTube: {channel}",
+  "@youtubeChannelLabel": {
+    "placeholders": {
+      "channel": { "type": "String" }
+    }
+  },
+  "addedPrefix": "Добавлено",
+  "updatedPrefix": "Обновлено",
+  "publishedPrefix": "Опубликовано",
+  "manualOrderTip": "Для перетаскивания элементов выберите конкретную коллекцию, режим «Ручной порядок» и очистите поиск.",
+  "urlCopied": "Ссылка скопирована",
+  "validationRequired": "Обязательное поле",
+  "validationInvalidUrl": "Введите корректный URL (http/https)",
+  "switchYouTubeAccount": "Выбрать другой аккаунт / канал YouTube",
+  "youtubeMultiAccountHint": "Если у вас несколько каналов YouTube (или Brand Account), нажмите «Выбрать другой аккаунт / канал YouTube» и выберите нужный канал на экране Google.",
+  "collapseFolder": "Свернуть папку",
+  "expandFolder": "Развернуть папку",
+  "collapseAllFolders": "Свернуть все папки",
+  "expandAllFolders": "Развернуть все папки"
+}
